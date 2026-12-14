@@ -2,7 +2,9 @@
 
 *Your silent guardian of memory.*
 
-Mitoshi is a planned Ubuntu desktop widget for monitoring RAM and storage, helping with cleanup, and alerting you when resources run low. This repository currently contains the artwork and design notes.
+Mitoshi is a planned Ubuntu desktop widget for monitoring RAM and storage, helping with cleanup, and alerting you when resources run low. It is at an early stage: the repository holds the artwork, design notes and a project skeleton that does not clean anything yet.
+
+It is built as a GNOME Shell extension for developers on Ubuntu 24.04 and 26.04: see the [architecture](docs/architecture.md) and [design brief](docs/design-brief.md).
 
 ## Desktop companion
 
@@ -29,3 +31,29 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 | Mi | 見守る (*mimamoru*) · watch over | Monitor resource use |
 | To | 整える (*totonoeru*) · put in order | Help with cleanup |
 | Shi | 知らせる (*shiraseru*) · inform | Notify the user |
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `extension/` | What is published to the GNOME Extensions website |
+| `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
+| `assets/` | Wolf artwork and top-bar icons |
+| `helper/` | Root helper, installed separately |
+| `tests/` | Tests, run with GJS |
+| `scripts/` | Repository checks |
+
+## Development
+
+Needs `gjs`, and Node.js for linting only.
+
+```bash
+npm ci
+npm run lint
+npm run validate
+npm test
+```
+
+## Licence
+
+Code: [MIT](LICENSE). Artwork will be published under CC BY 4.0.
