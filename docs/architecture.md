@@ -33,9 +33,16 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 - The interface passes item IDs to the engine, never file paths.
 - The engine rechecks every item immediately before deleting it.
 - An item's ID reflects what the user saw, so it stops matching when a worktree gets new commits or ignored files.
-- Live meters are read by the extension. Disk and project scans run in the engine when the panel opens; a scan less than
-  five minutes old is reused. A scan runs every cleaner at the same time, each in an engine process of its own, and the
-  panel lists each cleaner's items as soon as it finishes (`scan --each`).
+- Live meters are read by the extension. Disk and project scans run in the engine when the panel opens, unless the
+  last scan is less than five minutes old, and in the background a few times a day. A scan runs every cleaner at the
+  same time, each in an engine process of its own, and the panel lists each cleaner's items as soon as it finishes
+  (`scan --each`). Until a check reports again, the panel shows what it found last time.
+- A background scan runs when the last scan, from the panel too, is 6 hours old. The first waits 10 minutes after the
+  extension starts, which is at login and again after the screen is unlocked. None runs while the panel is open,
+  cleaning or scanning, on battery, in power saver, or when turned off in the preferences (`backgroundScans` in the
+  settings file). It runs at the lowest processor and disk priority (`nice`, `ionice`), and it only scans.
+- The last scan is kept in `~/.cache/mitoshi-cleaner/last-scan.json`, readable only by its owner, because GNOME turns
+  extensions off while the screen is locked. The panel shows it straight away. A cleanup deletes it.
 - The panel follows a cleanup line by line (`clean --each`). Closing the menu or turning the extension off never stops
   a cleanup half way: a worktree could be left half removed.
 - Without the helper installed, its items show how to install it. Everything else works.
@@ -108,7 +115,8 @@ from readings taken every 5 seconds by the extension:
 - A raised pose stays until readings have been lower for a minute, so the wolf does not flicker at a limit.
 - A busy processor alone never makes him howl.
 - Only starting to howl notifies, at most once a day. When it last did is kept in
-  `~/.local/state/mitoshi-cleaner/state.json`, so logging in again does not repeat it.
+  `~/.local/state/mitoshi-cleaner/state.json`, so logging in again does not repeat it. When the disk is full, the
+  notice says how much the last scan found to clean.
 - A reading that cannot be taken is shown as unknown and raises nothing.
 - The panel shows the readings and the programs using the most processor and memory. Processes of one program
   count together. Programs are measured only while the panel is open, by the engine's `programs` command, because

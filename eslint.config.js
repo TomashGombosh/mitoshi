@@ -38,7 +38,8 @@ export default [
         }]),
     },
     {
-        files: ['extension/engine/domain/**', 'extension/engine/app/**', 'extension/monitor/mood.js', 'extension/panel/advice.js'],
+        files: ['extension/engine/domain/**', 'extension/engine/app/**', 'extension/monitor/mood.js', 'extension/monitor/schedule.js',
+            'extension/panel/advice.js'],
         rules: restrict([{
             group: ['gi://*', 'resource://*', 'system'],
             message: 'Rules and use cases stay independent of the platform.',

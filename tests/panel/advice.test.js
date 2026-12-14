@@ -1,7 +1,8 @@
-import {Advice, checkedText, Cleaning, outermost, overviewCopy, riskOf, selectable, sentence, toneOf} from '../../extension/panel/advice.js';
-import {assertEqual, test} from '../harness.js';
+import {Advice, checkedText, Cleaning, outermost, overviewCopy, readSnapshot, riskOf, selectable, sentence, toneOf}
+    from '../../extension/panel/advice.js';
+import {assertEqual, assertFails, test} from '../harness.js';
 
-const item = (id, kind, sizeBytes, blockers = []) => ({id, label: id, kind, sizeBytes, blockers, effect: 'x'});
+const item = (id, kind, sizeBytes, blockers = []) => ({id, label: id, kind, sizeBytes, effect: 'x', blockers});
 const size = bytes => `${bytes} B`;
 const calm = {pose: 'watch', reasons: []};
 
@@ -94,6 +95,81 @@ test('the overview says how fresh the advice is', () => {
     advice.finish(1000);
     assertEqual([checkedText(advice, 1059), checkedText(advice, 1060), checkedText(advice, 1300)],
         ['Checked just now', 'Checked a minute ago', 'Checked 5 minutes ago']);
+    const hour = 60 * 60;
+    assertEqual([checkedText(advice, 1000 + hour), checkedText(advice, 1000 + 6 * hour - 1),
+        checkedText(advice, 1000 + 24 * hour), checkedText(advice, 1000 + 72 * hour)],
+    ['Checked an hour ago', 'Checked 5 hours ago', 'Checked a day ago', 'Checked 3 days ago']);
+    // The clock was turned back.
+    assertEqual(checkedText(advice, 900), 'Checked just now');
+});
+
+test('a new scan shows the last one until each check reports again', () => {
+    const advice = scanned(
+        {check: 'caches', findings: [item('cache:a', 'rebuildable', 4)]},
+        {check: 'Trash', findings: [item('trash:1', 'permanent', 2)]});
+    const ids = () => advice.findings.map(finding => finding.id);
+
+    advice.start();
+    assertEqual([ids(), advice.cleanableBytes, checkedText(advice, 1000)], [['cache:a', 'trash:1'], 6, 'Checking… 0 of 8']);
+    advice.add({check: 'caches', findings: [item('cache:b', 'rebuildable', 1)], errors: []});
+    assertEqual(ids(), ['cache:b', 'trash:1']);
+
+    // A check that did not report again has nothing to show.
+    advice.finish(2000);
+    assertEqual([ids(), advice.finishedAt], [['cache:b'], 2000]);
+});
+
+test('a scan that fails keeps what the last one found', () => {
+    const advice = scanned({check: 'caches', findings: [item('cache:a', 'rebuildable', 4)],
+        errors: [{cleaner: 'caches', message: 'old problem'}]});
+    advice.start();
+    advice.finish(2000, 'the engine stopped');
+
+    assertEqual([advice.findings.map(finding => finding.id), advice.failure, advice.errors.length],
+        [['cache:a'], 'the engine stopped', 1]);
+});
+
+test('a check that reports again replaces its problems', () => {
+    const advice = scanned({check: 'worktrees', findings: [], errors: [{cleaner: 'worktrees', message: 'locked'}]});
+    advice.start();
+    advice.add({check: 'worktrees', findings: [], errors: []});
+    advice.finish(2000);
+
+    assertEqual([advice.errors, advice.empty], [[], true]);
+});
+
+test('a saved scan comes back as it was', () => {
+    const at = (id, kind, sizeBytes, blockers = []) => ({...item(id, kind, sizeBytes, blockers), details: {path: `/p/${id}`}});
+    const advice = scanned(
+        {check: 'worktrees', findings: [at('worktree:a', 'permanent', 5, ['in use'])],
+            errors: [{cleaner: 'worktrees', message: 'one repository failed'}]},
+        {check: 'caches', findings: [at('cache:a', 'rebuildable', 3)]});
+
+    const copy = new Advice();
+    copy.restore(readSnapshot(JSON.parse(JSON.stringify(advice.snapshot()))));
+
+    assertEqual(copy.sections, advice.sections);
+    assertEqual([copy.errors, copy.finishedAt, copy.failure, copy.scanning, copy.cleanableBytes],
+        [advice.errors, 1000, null, false, 3]);
+});
+
+test('a saved scan that cannot be trusted is refused', async () => {
+    const good = scanned({check: 'caches', findings: [{...item('cache:a', 'rebuildable', 3), details: {}}]}).snapshot();
+    const changed = edit => {
+        const copy = JSON.parse(JSON.stringify(good));
+        edit(copy);
+        return () => readSnapshot(copy);
+    };
+
+    await assertFails(changed(copy => (copy.version = 0)), /another version/);
+    await assertFails(changed(copy => (copy.finishedAt = 'yesterday')), /incomplete/);
+    await assertFails(changed(copy => (copy.lines[0].check = 'everything')), /cannot be read/);
+    await assertFails(changed(copy => (copy.lines[0].errors = [{message: 'no cleaner'}])), /cannot be read/);
+    await assertFails(changed(copy => delete copy.lines[0].findings[0].effect), /what removing it means/);
+    await assertFails(changed(copy => (copy.lines[0].findings[0].blockers = 'in use')), /locked/);
+    await assertFails(changed(copy => (copy.lines[0].findings[0].sizeBytes = -1)), /invalid size/);
+    await assertFails(changed(copy => (copy.lines[0].findings[0].details = null)), /details/);
+    await assertFails(() => readSnapshot(null), /another version/);
 });
 
 test('the overview names what is high and how much can be cleaned', () => {

@@ -1,8 +1,9 @@
 import GLib from 'gi://GLib';
 
+import {loadBackgroundScans, loadConfig, saveBackgroundScans, saveConfig} from '../../extension/engine/adapters/config.js';
 import {output} from '../../extension/engine/adapters/run.js';
-import {write} from '../fixture.js';
-import {assertEqual, test} from '../harness.js';
+import {withFolder, write} from '../fixture.js';
+import {assertEqual, assertFails, test} from '../harness.js';
 
 // GLib reads XDG_CONFIG_HOME once per process, so each case runs in its own.
 const [adapter] = GLib.filename_from_uri(
@@ -35,3 +36,22 @@ test('a relative or malformed folder list is refused', () => {
     assertEqual(load('{"projectFolders": ["work"]}'), '"projectFolders" needs full paths, not work');
     assertEqual(load('{"ignore": "/srv"}'), '"ignore" must be a list of folders');
 });
+
+test('background checks are on unless turned off, and turning them off keeps the folders', () => withFolder(root => {
+    const file = `${root}/config.json`;
+    assertEqual(loadBackgroundScans(file), true);
+
+    saveConfig({projectFolders: [`${GLib.get_home_dir()}/code`], ignore: []}, file);
+    saveBackgroundScans(false, file);
+    assertEqual([loadBackgroundScans(file), loadConfig(file).projectFolders], [false, [`${GLib.get_home_dir()}/code`]]);
+
+    // Changing the folders keeps the setting.
+    saveConfig({projectFolders: [], ignore: []}, file);
+    assertEqual(JSON.parse(new TextDecoder().decode(GLib.file_get_contents(file)[1])),
+        {projectFolders: [], ignore: [], backgroundScans: false});
+}));
+
+test('a background setting that is not true or false is refused', () => withFolder(async root => {
+    write(`${root}/config.json`, '{"backgroundScans": "no"}');
+    await assertFails(() => loadBackgroundScans(`${root}/config.json`), /must be true or false/);
+}));

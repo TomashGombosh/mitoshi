@@ -38,7 +38,7 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 |---|---|
 | `extension/` | What is published to the GNOME Extensions website |
 | `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
-| `extension/panel/` | The panel's rules, and the runner that reads the engine's lines |
+| `extension/panel/` | The panel's rules, the scans it shares with background checks, and the runner that reads the engine's lines |
 | `assets/` | Wolf artwork and top-bar icons |
 | `helper/` | Root helper, installed separately |
 | `tests/` | Tests, run with GJS |
@@ -79,7 +79,8 @@ The link runs whichever branch is checked out. After changing the extension's co
 Every 5 seconds the extension reads the processor, memory and the fullest of the home and root disks:
 
 - **Guard** when a disk is 80% used, less than 15% of memory is available, or the processor has been more than 90% busy for 5 minutes.
-- **Howl** when a disk is 90% used or less than 5% of memory is available. Mitoshi then notifies you, at most once a day.
+- **Howl** when a disk is 90% used or less than 5% of memory is available. Mitoshi then notifies you, at most once a
+  day, and says how much it found to clean when the disk is full.
 - **Rest** after 5 quiet minutes, under 10% processor. **Watch** otherwise.
 
 The wolf stays raised until readings have been lower for a minute. The panel in the top-bar menu shows the readings and
@@ -101,6 +102,10 @@ Locked items say why and cannot be ticked. **Submit** shows exactly what will go
 worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a
 minute and the panel lists what was freed and what was skipped, with the reason.
 
+Mitoshi also checks in the background every 6 hours while the computer is plugged in, at the lowest priority, so the
+panel opens with advice ready, even after the screen was locked. Background checks only look: nothing is removed until
+you confirm. Turn them off under **Preferences › Checking**.
+
 ## Choosing folders
 
 Open **Preferences** from Mitoshi's top-bar menu. Add the folders that hold your projects, or pick a suggested one, and
@@ -114,6 +119,8 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 ```json
 {"projectFolders": ["~/code"], "ignore": ["~/code/keep-this"]}
 ```
+
+`"backgroundScans": false` in the same file turns off the extension's background checks.
 
 ```bash
 gjs -m extension/engine/main.js scan

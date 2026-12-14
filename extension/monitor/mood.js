@@ -82,3 +82,29 @@ export function shouldNotify(previousPose, pose, lastNotifiedAt, now, limits = L
     return pose === 'howl' && previousPose !== 'howl' &&
         (lastNotifiedAt === null || now - lastNotifiedAt >= limits.notifyEverySeconds);
 }
+
+const percent = value => `${Math.round(value)}%`;
+
+/**
+ * What to say when the wolf starts to howl.
+ *
+ * @param {object} state
+ * @param {string[]} state.reasons what is high
+ * @param {object} state.reading the meters' reading
+ * @param {number} state.cleanableBytes what the last scan found that can be cleaned
+ * @param {(bytes: number) => string} state.size how to write an amount
+ */
+export function howlNotice({reasons, reading, cleanableBytes, size}) {
+    const disk = reasons.includes('disk') && reading.disk;
+    const memory = reasons.includes('memory') && reading.memory;
+    // Cleaning files frees disk space, not memory.
+    const found = cleanableBytes > 0 ? ` Mitoshi found ${size(cleanableBytes)} you can clean.` : '';
+    const lines = [
+        disk && `Disk ${percent(reading.disk.usedPercent)} used, ${size(reading.disk.freeBytes)} free.${found}`,
+        memory && `Memory ${percent(reading.memoryAvailable)} available. ` +
+            'The Mitoshi menu shows which programs use the most.',
+    ].filter(Boolean);
+    const title = disk && memory ? 'Disk and memory nearly full'
+        : disk ? 'Disk nearly full' : 'Memory nearly full';
+    return {title, body: lines.join('\n')};
+}

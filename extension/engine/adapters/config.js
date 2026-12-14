@@ -39,20 +39,36 @@ export function loadConfig(path = configPath()) {
     };
 }
 
+function writeSettings(settings, path) {
+    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
+    // Replaced in one step, so a failure never leaves half a file.
+    Gio.File.new_for_path(path).replace_contents(
+        new TextEncoder().encode(`${JSON.stringify(settings, null, 2)}\n`),
+        null, false, Gio.FileCreateFlags.NONE, null);
+}
+
 /**
  * Writes the folders and keeps the other settings. A file that cannot be read
  * is left as it is, and this fails.
  */
 export function saveConfig({projectFolders, ignore}, path = configPath()) {
     const home = GLib.get_home_dir();
-    const settings = {
+    writeSettings({
         ...readSettings(path),
         projectFolders: projectFolders.map(folder => shortenHome(folder, home)),
         ignore: ignore.map(folder => shortenHome(folder, home)),
-    };
-    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
-    // Replaced in one step, so a failure never leaves half a file.
-    Gio.File.new_for_path(path).replace_contents(
-        new TextEncoder().encode(`${JSON.stringify(settings, null, 2)}\n`),
-        null, false, Gio.FileCreateFlags.NONE, null);
+    }, path);
+}
+
+/** Whether the extension may check for files to clean in the background: yes, unless turned off. */
+export function loadBackgroundScans(path = configPath()) {
+    const value = readSettings(path).backgroundScans ?? true;
+    if (typeof value !== 'boolean')
+        throw new Error('"backgroundScans" must be true or false');
+    return value;
+}
+
+/** Writes the setting and keeps the others, like `saveConfig`. */
+export function saveBackgroundScans(on, path = configPath()) {
+    writeSettings({...readSettings(path), backgroundScans: on}, path);
 }

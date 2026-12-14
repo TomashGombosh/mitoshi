@@ -10,8 +10,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {loadBackgroundScans} from './engine/adapters/config.js';
 import {createMeters} from './monitor/meters.js';
 import {initialMood, nextMood} from './monitor/mood.js';
+import {Power} from './monitor/power.js';
+import {BackgroundScans} from './panel/background.js';
+import {ScanStore} from './panel/scan-store.js';
+import {Scanner} from './panel/scanner.js';
 import {Notices} from './ui/notices.js';
 import {Panel} from './ui/panel.js';
 import {Wolf} from './wolf/wolf.js';
@@ -36,9 +41,14 @@ export default class MitoshiCleanerExtension extends Extension {
         // A pose the panel asks for while cleaning, over the one the readings give.
         this._override = null;
         this._mood = initialMood;
+        this._scanner = new Scanner({
+            engine: GLib.build_filenamev([this.path, 'engine', 'main.js']),
+            store: new ScanStore(),
+        });
         this._panel = new Panel({
             menu: this._indicator.menu,
             extensionPath: this.path,
+            scanner: this._scanner,
             openPreferences: () => this.openPreferences(),
             setPose: pose => {
                 this._override = pose;
@@ -72,7 +82,28 @@ export default class MitoshiCleanerExtension extends Extension {
         place();
 
         this._meters = createMeters({disks: [...new Set([GLib.get_home_dir(), '/'])]});
-        this._notices = new Notices({icon: icon('mitoshi-howl')});
+        this._notices = new Notices({
+            icon: icon('mitoshi-howl'),
+            cleanableBytes: () => {
+                const advice = this._scanner.advice;
+                return advice.failure === null ? advice.cleanableBytes : 0;
+            },
+        });
+        this._power = new Power();
+        this._background = new BackgroundScans({
+            scanner: this._scanner,
+            busy: () => this._panel.busy,
+            enabled: () => {
+                // Nothing runs unasked while the settings cannot be read. The
+                // panel's own scan and the preferences say what is wrong.
+                try {
+                    return loadBackgroundScans();
+                } catch {
+                    return false;
+                }
+            },
+            power: this._power,
+        });
         this._read();
         this._readingId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, READING_SECONDS, () => {
             this._read();
@@ -102,10 +133,17 @@ export default class MitoshiCleanerExtension extends Extension {
         if (this._workAreaId)
             global.display.disconnect(this._workAreaId);
         this._workAreaId = 0;
+        this._background?.destroy();
+        this._background = null;
+        this._power?.destroy();
+        this._power = null;
         this._notices?.destroy();
         this._notices = null;
         this._panel?.destroy();
         this._panel = null;
+        // Stops a scan; a cleanup that has started is left to finish.
+        this._scanner?.destroy();
+        this._scanner = null;
         this._wolf?.destroy();
         this._wolf = null;
         this._indicator?.destroy();

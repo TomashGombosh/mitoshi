@@ -1,4 +1,4 @@
-import {initialMood, LIMITS, nextMood, shouldNotify} from '../../extension/monitor/mood.js';
+import {howlNotice, initialMood, LIMITS, nextMood, shouldNotify} from '../../extension/monitor/mood.js';
 import {assertEqual, test} from '../harness.js';
 
 const calm = {cpu: 40, memoryAvailable: 50, diskUsed: 50};
@@ -94,4 +94,17 @@ test('only starting to howl notifies, and at most once a day', () => {
         shouldNotify('howl', 'howl', null, 1000),
         shouldNotify('watch', 'guard', null, 1000),
     ], [true, true, false, false, false]);
+});
+
+test('the notice says how much can be cleaned when the disk is full', () => {
+    const reading = {disk: {usedPercent: 92.4, freeBytes: 30}, memory: {}, memoryAvailable: 3.6};
+    const notice = (reasons, cleanableBytes) => howlNotice({reasons, reading, cleanableBytes, size: bytes => `${bytes} B`});
+
+    assertEqual(notice(['disk'], 12), {title: 'Disk nearly full',
+        body: 'Disk 92% used, 30 B free. Mitoshi found 12 B you can clean.'});
+    assertEqual(notice(['disk'], 0).body, 'Disk 92% used, 30 B free.');
+    // Cleaning files does not free memory.
+    assertEqual(notice(['memory'], 12), {title: 'Memory nearly full',
+        body: 'Memory 4% available. The Mitoshi menu shows which programs use the most.'});
+    assertEqual(notice(['disk', 'memory'], 12).title, 'Disk and memory nearly full');
 });

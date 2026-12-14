@@ -8,8 +8,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {busiestPrograms} from '../monitor/programs.js';
 import {Kind} from '../engine/domain/finding.js';
-import {Advice, checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, toneOf} from '../panel/advice.js';
+import {checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, toneOf} from '../panel/advice.js';
 import {engineLines} from '../panel/engine.js';
+import {wallClock as now} from '../panel/scanner.js';
 import {button, column, portrait, row, text, track} from './widgets.js';
 
 // A scan this recent is reused when the panel opens again.
@@ -21,29 +22,30 @@ const PLAY_SECONDS = 60;
 
 const size = bytes => GLib.format_size(bytes);
 const percent = value => value < 10 && value > 0 ? `${value.toFixed(1)}%` : `${Math.round(value)}%`;
-const now = () => GLib.get_monotonic_time() / 1e6;
 
 /**
  * Mitoshi's panel, in the top-bar menu: readings, the advice from a scan, a
  * confirmation listing exactly what goes, then progress and the result.
  * Scans and cleanups run in the engine, so the desktop never waits for them.
+ * The scanner, which the background scans share, holds the advice.
  */
 export class Panel {
     /**
      * @param {object} options
      * @param {PopupMenu.PopupMenu} options.menu
      * @param {string} options.extensionPath
+     * @param {import('../panel/scanner.js').Scanner} options.scanner
      * @param {() => void} options.openPreferences
      * @param {(pose: string|null) => void} options.setPose a pose that overrides
      *     the readings, or null to follow them again
      */
-    constructor({menu, extensionPath, openPreferences, setPose}) {
+    constructor({menu, extensionPath, scanner, openPreferences, setPose}) {
         this._menu = menu;
         this._path = extensionPath;
         this._engine = GLib.build_filenamev([extensionPath, 'engine', 'main.js']);
         this._openPreferences = openPreferences;
         this._setPose = setPose;
-        this._advice = new Advice();
+        this._scanner = scanner;
         this._screen = 'overview';
         this._readings = 0;
         this._reading = null;
@@ -64,6 +66,16 @@ export class Panel {
             else
                 this._stopPrograms();
         });
+        scanner.watch(() => this._changed());
+    }
+
+    get _advice() {
+        return this._scanner.advice;
+    }
+
+    /** Whether the panel is open or cleaning: no time for a background scan. */
+    get busy() {
+        return this._menu.isOpen || Boolean(this._cleaning);
     }
 
     // ----- Overview: built once and updated in place, so focus stays put -----
@@ -227,36 +239,18 @@ export class Panel {
             this._screen = 'advice';
         if (!['cleaning', 'result'].includes(this._screen))
             this._show(this._screen === 'advice' ? 'advice' : 'overview');
-        const stale = this._advice.finishedAt === null || now() - this._advice.finishedAt > FRESH_SECONDS;
-        if (!this._advice.scanning && !this._cleaning && stale)
-            this._scan();
+        const {finishedAt} = this._advice;
+        const age = now() - finishedAt;
+        const fresh = finishedAt !== null && age >= 0 && age <= FRESH_SECONDS;
+        if (!this._scanner.scanning && !this._cleaning && !fresh)
+            this._scanner.scan();
         this._measurePrograms();
         this._refreshOverview();
     }
 
-    _scan() {
-        this._scanning?.stop();
-        this._advice.start();
-        const scanning = engineLines(['gjs', '-m', this._engine, 'scan', '--each'], line => {
-            if (this._scanning !== scanning)
-                return;
-            this._advice.add(line);
-            this._changed();
-        });
-        this._scanning = scanning;
-        scanning.done.then(() => null, error => error.message).then(failure => {
-            if (this._scanning !== scanning)
-                return;
-            this._scanning = null;
-            this._advice.finish(now(), failure);
-            if (failure)
-                logError(new Error(failure), 'Mitoshi could not check for files to clean');
-            this._changed();
-        });
-        this._changed();
-    }
-
     _changed() {
+        if (this._destroyed)
+            return;
         this._refreshOverview();
         if (this._screen !== 'advice')
             return;
@@ -321,7 +315,7 @@ export class Panel {
             const footer = row({style_class: 'mitoshi-footer'});
             footer.add_child(button('Back', () => this._show('overview')));
             footer.add_child(new St.Widget({x_expand: true}));
-            footer.add_child(button('Try again', () => this._scan(), {kind: 'primary'}));
+            footer.add_child(button('Try again', () => this._scanner.scan(), {kind: 'primary'}));
             box.add_child(footer);
             return;
         }
@@ -340,7 +334,7 @@ export class Panel {
         words.add_child(text(advice.scanning ? checkedText(advice, now()) : 'Permanent items start unchecked.',
             'mitoshi-muted'));
         header.add_child(words);
-        header.add_child(button('Check again', () => this._scan(), {sensitive: !advice.scanning}));
+        header.add_child(button('Check again', () => this._scanner.scan(), {sensitive: !advice.scanning}));
         box.add_child(header);
 
         if (advice.needsFolders) {
@@ -465,8 +459,7 @@ export class Panel {
     }
 
     _clean(selection) {
-        this._scanning?.stop();
-        this._scanning = null;
+        this._scanner.stop();
         const cleaning = new Cleaning(selection);
         this._cleaning = cleaning;
         this._setPose('patrol');
@@ -478,12 +471,12 @@ export class Panel {
                     this._progress();
             });
         running.done.then(() => null, error => error.message).then(failure => {
+            // What was cleaned is gone, also from the saved scan: the next look scans again.
+            this._scanner.forget();
             if (this._destroyed)
                 return;
             this._cleaning = null;
             this._result = {result: cleaning.result, failure};
-            // What was cleaned is gone: the next look scans again.
-            this._advice.reset();
             this._setPose(failure ? null : 'play');
             this._playTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PLAY_SECONDS, () => {
                 this._playTimer = 0;
@@ -554,15 +547,13 @@ export class Panel {
         this._setPose(null);
         this._result = null;
         this._show('overview');
-        this._scan();
+        this._scanner.scan();
     }
 
     destroy() {
         this._destroyed = true;
         this._menu.disconnect(this._openId);
         this._stopPrograms();
-        this._scanning?.stop();
-        this._scanning = null;
         // A cleanup that has started is left to finish: stopping it half way
         // could leave a worktree half removed.
         this._cleaning = null;
