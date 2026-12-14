@@ -59,6 +59,20 @@ export function containsCheckout(worktree) {
         '-name', '.git', '!', '-samefile', `${worktree}/.git`, '-print', '-quit']) !== '';
 }
 
+/** The top folder of the checkout holding `directory`, or null outside one. */
+export function checkoutRoot(directory) {
+    const result = run(git(directory, 'rev-parse', '--show-toplevel'));
+    return result.status === 0 ? result.stdout.replace(/\n$/, '') : null;
+}
+
+/** Whether Git ignores `name` in `directory` and tracks nothing inside it. */
+export function isDisposable(directory, name) {
+    // check-ignore already says no when tracked files are inside. The index is
+    // asked too, so one Git behaviour is not all that protects source files.
+    return run(git(directory, 'check-ignore', '--quiet', '--', name)).status === 0 &&
+        output(git(directory, '--literal-pathspecs', 'ls-files', '-z', '--', name)) === '';
+}
+
 export function operationInProgress(worktree) {
     const gitDirectory = output(git(worktree, 'rev-parse', '--absolute-git-dir')).trim();
     return ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply']

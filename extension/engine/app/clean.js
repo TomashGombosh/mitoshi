@@ -19,9 +19,13 @@ export async function clean(cleaners, ids) {
             found.set(finding.id, {cleaner, finding});
     }
 
+    // In the cleaners' order, whatever order the ids came in: a worktree goes
+    // before its build folders, which would otherwise change what the user saw.
+    // Unknown ids come last.
+    const rank = id => found.has(id) ? cleaners.indexOf(found.get(id).cleaner) : cleaners.length;
     const removed = [];
     const skipped = [];
-    for (const id of new Set(ids)) {
+    for (const id of [...new Set(ids)].sort((a, b) => rank(a) - rank(b))) {
         if (!found.has(id)) {
             skipped.push({id, reason: 'not found: it changed or was removed since the scan'});
             continue;
