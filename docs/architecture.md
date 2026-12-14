@@ -88,6 +88,10 @@ A failed check has no pose yet.
 
 ## Animation
 
+Built by a separate agent. The core work (engine, cleaners, helper, AI) does not depend on it.
+
+The boundary: the core decides which pose applies and passes its name (`watch`, `rest`, `guard`, `howl`, `patrol`, `play`). The animation code draws and moves that pose, and reads no scan data.
+
 The first release has three: breathing, blinking and an ear twitch, each on `watch`, `rest` and `guard`.
 
 - Driven from JavaScript with GNOME Shell's animation system. Desktop art is still PNG images; parts are stacked as separate actors.
@@ -99,7 +103,7 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 
 1. Engine that only scans.
 2. Cleaners that need no password, tested on throwaway folders and repositories.
-3. Wolf, its three animations and the panel.
+3. Panel and pose selection. The wolf's animations are built in parallel.
 4. Root helper.
 5. AI.
 6. Testing on both Ubuntu versions, then submission.
