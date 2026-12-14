@@ -1,12 +1,13 @@
 import GLib from 'gi://GLib';
 
+import {changedSince} from '../adapters/folders.js';
 import * as git from '../adapters/git.js';
 import {findingId} from '../adapters/identity.js';
 import {findRepositories} from '../adapters/repositories.js';
 import {sizeBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {isWithin} from '../domain/paths.js';
-import {latestPullRequest, worktreeBlockers} from '../domain/worktree.js';
+import {isUntouched, latestPullRequest, worktreeBlockers} from '../domain/worktree.js';
 
 function mergeState(repository, {branch, head}, pullRequests) {
     const pullRequest = pullRequests && latestPullRequest(pullRequests, branch);
@@ -23,7 +24,7 @@ function mergeState(repository, {branch, head}, pullRequests) {
     return {merged, mergeCheck: 'pull request', pullRequest: pullRequest.number};
 }
 
-function inspect(repository, worktree, {config, pullRequests, processPaths}) {
+function inspect(repository, worktree, {config, pullRequests, processPaths, now}) {
     const size = sizeBytes(worktree.path);
     const {merged, mergeCheck, pullRequest} = mergeState(repository, worktree, pullRequests);
     const ignored = git.ignoredEntries(worktree.path);
@@ -53,6 +54,11 @@ function inspect(repository, worktree, {config, pullRequests, processPaths}) {
             mergeCheck,
             pullRequest,
             ignored,
+            untouched: isUntouched({
+                merged,
+                lastCommit: git.lastCommitTime(worktree.path),
+                changedSince: since => changedSince(worktree.path, since),
+            }, now()),
         },
     });
 }
@@ -66,8 +72,9 @@ function inspect(repository, worktree, {config, pullRequests, processPaths}) {
  * @param {(repositories: string[]) => Array<object[]|null>} dependencies.pullRequests the pull
  *     requests of each repository, in the same order
  * @param {() => string[]} dependencies.processPaths
+ * @param {() => number} [dependencies.now] epoch seconds
  */
-export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
+export function worktreeCleaner({loadConfig, pullRequests, processPaths, now = () => GLib.DateTime.new_now_utc().to_unix()}) {
     // Where each finding of the last scan is, so removal never takes a path as input.
     const located = new Map();
 
@@ -119,7 +126,7 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
 
             const answers = pullRequests(repositories.map(({repository}) => repository));
             repositories.forEach(({repository, candidates}, index) => {
-                const context = {config, processPaths: () => running, pullRequests: answers[index]};
+                const context = {config, processPaths: () => running, pullRequests: answers[index], now};
                 for (const worktree of candidates) {
                     attempt(worktree.path, () => {
                         const finding = inspect(repository, worktree, context);
@@ -143,7 +150,7 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
                 return skip('no longer a worktree to clean');
 
             const current = inspect(repository, worktree,
-                {config, processPaths, pullRequests: pullRequests([repository])[0]});
+                {config, processPaths, pullRequests: pullRequests([repository])[0], now});
             if (current.blockers.length > 0)
                 return skip(current.blockers.join(', '));
             if (current.id !== finding.id)

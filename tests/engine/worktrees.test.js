@@ -185,3 +185,28 @@ test('GitHub is asked about every repository at once, and each answer is its own
     assertEqual(Object.fromEntries(report.findings.map(finding => [finding.details.branch, finding.blockers])),
         {done: ['not merged'], fix: []});
 }));
+
+test('an unmerged worktree left for 30 days is pointed out, and still never offered', () => withRepository(repo => {
+    const path = repo.addWorktree('idea');
+    repo.commit(path, 'idea.txt');
+    repo.addMergedWorktree('done');
+    const day = 24 * 60 * 60;
+    const today = GLib.DateTime.new_now_utc().to_unix();
+    const scanAt = days => {
+        const report = worktreeCleaner({
+            loadConfig: () => ({projectFolders: [repo.projects], ignore: []}),
+            pullRequests: noPullRequests,
+            processPaths,
+            now: () => today + days * day,
+        }).scan();
+        return Object.fromEntries(report.findings.map(finding =>
+            [finding.details.branch, [finding.details.untouched, finding.blockers]]));
+    };
+
+    assertEqual(scanAt(29), {done: [false, []], idea: [false, ['not merged']]});
+    assertEqual(scanAt(31), {done: [false, []], idea: [true, ['not merged']]});
+
+    // A file changed since counts as work, committed or not.
+    output(['touch', '-d', `@${today + 10 * day}`, `${path}/idea.txt`]);
+    assertEqual(scanAt(31).idea[0], false);
+}));

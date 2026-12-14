@@ -94,6 +94,11 @@ export function removeWorktree(repository, path) {
         '-C', repository, 'worktree', 'remove', '--', path]);
 }
 
+/** When the checkout's current commit was made, in epoch seconds. */
+export function lastCommitTime(worktree) {
+    return Number(output(git(worktree, 'log', '-1', '--format=%ct', 'HEAD')));
+}
+
 /**
  * Whether the default branch took `head` in through a merge commit. A new branch
  * without commits of its own sits on the first-parent line, so it does not count.

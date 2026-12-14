@@ -8,7 +8,7 @@ Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The com
 
 ## Desktop companion
 
-These 256 × 256 previews have [512 × 512 masters and editable layers](assets/desktop/). The wolf's grey coat and ivory markings come from timber wolves. The crimson armor, gold trim, and emeralds draw on Blood Elf art from World of Warcraft.
+These 256 × 256 previews have [512 × 512 masters and editable layers](assets/desktop/). The wolf's grey coat and ivory markings come from timber wolves.
 
 | Watch · Normal operation | Guard · Rising memory pressure | Rest · Low usage |
 | :---: | :---: | :---: |
@@ -108,7 +108,8 @@ repositories at once. To run one check alone, name its kind: `worktree`, `leftov
 `emulator`, `trash` or `folder`.
 
 For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
-it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
+it must not be removed, if anything. An unmerged one with no commit and no changed file for 30 days is marked `untouched`, and is
+still never removed. With `gh` installed and signed in, merged pull requests are recognised, including
 squash merges. Without it, only branches that came in through a merge commit count as merged.
 
 **Review the ignored files first. The CLI does not ask for a second confirmation.** Pass the entire ID including its prefix, such as `worktree:` for a linked checkout.

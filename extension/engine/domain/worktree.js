@@ -46,3 +46,22 @@ export function latestPullRequest(pullRequests, branch) {
     const own = pullRequests.filter(pr => !pr.isCrossRepository && pr.headRefName === branch);
     return own.sort((a, b) => b.number - a.number)[0] ?? null;
 }
+
+/** Unmerged worktrees left this long are pointed out, though never offered. */
+export const UNTOUCHED_DAYS = 30;
+
+/**
+ * Whether an unmerged worktree has been left alone: no commit and no changed
+ * file for UNTOUCHED_DAYS. Merged ones are offered anyway, so age says nothing.
+ *
+ * @param {object} facts
+ * @param {boolean} facts.merged
+ * @param {number} facts.lastCommit epoch seconds
+ * @param {(since: number) => boolean} facts.changedSince whether a file changed after a time
+ * @param {number} now epoch seconds
+ */
+export function isUntouched({merged, lastCommit, changedSince}, now) {
+    const since = now - UNTOUCHED_DAYS * 24 * 60 * 60;
+    // The commit is checked first: walking a large checkout takes time.
+    return !merged && lastCommit < since && !changedSince(since);
+}

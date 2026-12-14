@@ -4,7 +4,7 @@
 
 Mitoshi is a wolf who lives on an Ubuntu desktop and watches over a software developer's computer: processor, memory, disk space and leftover developer files. When something needs attention, he changes mood. The user opens a panel, sees his advice, ticks what to clean, confirms, and he cleans it.
 
-The project is open source and public: https://github.com/TomashGombosh/mitoshi-cleaner
+The project is open source and public: https://github.com/TomashGombosh/mitoshi
 
 ## The character
 

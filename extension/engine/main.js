@@ -37,7 +37,7 @@ const podman = podmanTool();
 
 // Worktrees first: removing one takes its build folders with it.
 const cleaners = [
-    worktreeCleaner({loadConfig, pullRequests, processPaths: runningPaths}),
+    worktreeCleaner({loadConfig, pullRequests, processPaths: runningPaths, now}),
     leftoverCleaner({loadConfig, processPaths: runningPaths, now}),
     cacheCleaner({home, loadConfig, usedPaths, processCommands: runningCommands}),
     imageCleaner({podman}),
