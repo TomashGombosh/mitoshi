@@ -63,7 +63,8 @@ function inspect(repository, worktree, {config, pullRequests, processPaths}) {
  *
  * @param {object} dependencies
  * @param {() => {projectFolders: string[], ignore: string[]}} dependencies.loadConfig
- * @param {(repository: string) => object[]|null} dependencies.pullRequests
+ * @param {(repositories: string[]) => Array<object[]|null>} dependencies.pullRequests the pull
+ *     requests of each repository, in the same order
  * @param {() => string[]} dependencies.processPaths
  */
 export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
@@ -81,6 +82,9 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
                 errors.push('No project folders are chosen yet');
 
             const seen = new Set();
+            const repositories = [];
+            // One look at the running processes serves the whole scan.
+            const running = processPaths();
             located.clear();
 
             const attempt = (subject, action) => {
@@ -106,21 +110,24 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
                                 !isWithin(worktree.path, config.ignore) &&
                                 // A deleted folder takes no space.
                                 GLib.file_test(worktree.path, GLib.FileTest.IS_DIR));
-                            if (candidates.length === 0)
-                                return;
-
-                            const context = {config, processPaths, pullRequests: pullRequests(main.path)};
-                            for (const worktree of candidates) {
-                                attempt(worktree.path, () => {
-                                    const finding = inspect(main.path, worktree, context);
-                                    located.set(finding.id, {repository: main.path, path: worktree.path});
-                                    findings.push(finding);
-                                });
-                            }
+                            if (candidates.length > 0)
+                                repositories.push({repository: main.path, candidates});
                         });
                     }
                 });
             }
+
+            const answers = pullRequests(repositories.map(({repository}) => repository));
+            repositories.forEach(({repository, candidates}, index) => {
+                const context = {config, processPaths: () => running, pullRequests: answers[index]};
+                for (const worktree of candidates) {
+                    attempt(worktree.path, () => {
+                        const finding = inspect(repository, worktree, context);
+                        located.set(finding.id, {repository, path: worktree.path});
+                        findings.push(finding);
+                    });
+                }
+            });
             return {findings, errors};
         },
         remove(finding) {
@@ -136,7 +143,7 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
                 return skip('no longer a worktree to clean');
 
             const current = inspect(repository, worktree,
-                {config, processPaths, pullRequests: pullRequests(repository)});
+                {config, processPaths, pullRequests: pullRequests([repository])[0]});
             if (current.blockers.length > 0)
                 return skip(current.blockers.join(', '));
             if (current.id !== finding.id)

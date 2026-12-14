@@ -53,9 +53,9 @@ function inspect(path, {config, now, activity}) {
 export function leftoverCleaner({loadConfig, processPaths, now}) {
     const located = new Map();
 
-    const activity = (checkout, time) => ({
+    const activity = (checkout, time, running = processPaths()) => ({
         recentlyChanged: folders.changedSince(checkout, time - RECENT_SECONDS),
-        inUse: processPaths().some(path => isWithin(path, [checkout])),
+        inUse: running.some(path => isWithin(path, [checkout])),
     });
 
     return {
@@ -68,14 +68,16 @@ export function leftoverCleaner({loadConfig, processPaths, now}) {
             if (config.projectFolders.length === 0)
                 errors.push('No project folders are chosen yet');
 
-            // One answer per checkout is enough for a scan; removal asks again.
+            // One look at the running processes, and one answer per checkout, is
+            // enough for a scan; removal asks again.
+            const running = processPaths();
             const seen = new Map();
             const context = {
                 config,
                 now,
                 activity: (checkout, time) => {
                     if (!seen.has(checkout))
-                        seen.set(checkout, activity(checkout, time));
+                        seen.set(checkout, activity(checkout, time, running));
                     return seen.get(checkout);
                 },
             };

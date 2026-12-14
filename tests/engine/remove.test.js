@@ -6,7 +6,7 @@ import {processPaths} from '../../extension/engine/adapters/processes.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {clean} from '../../extension/engine/app/clean.js';
 import {worktreeCleaner} from '../../extension/engine/cleaners/worktrees.js';
-import {withRepository, write} from '../fixture.js';
+import {noPullRequests, withRepository, write} from '../fixture.js';
 import {assertEqual, assertFails, test} from '../harness.js';
 
 const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
@@ -14,7 +14,7 @@ const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
 function cleanerFor({projects}) {
     return worktreeCleaner({
         loadConfig: () => ({projectFolders: [projects], ignore: []}),
-        pullRequests: () => null,
+        pullRequests: noPullRequests,
         processPaths,
     });
 }

@@ -19,6 +19,9 @@ export function write(path, text) {
     GLib.file_set_contents(path, text);
 }
 
+/** A stand-in for GitHub that knows no pull requests. */
+export const noPullRequests = repositories => repositories.map(() => null);
+
 /** Runs `use` with an empty temporary folder, then removes it. */
 export async function withFolder(use) {
     const root = GLib.Dir.make_tmp('mitoshi-test-XXXXXX');

@@ -35,3 +35,8 @@ export function withoutFolders(folders, excluded) {
             .reduce((size, one) => size - one.sizeBytes, folder.sizeBytes),
     }));
 }
+
+/** The folders at most `levels` below `root`, and `root` itself. */
+export function withinLevels(folders, root, levels) {
+    return folders.filter(({path}) => path === root || path.slice(root.length + 1).split('/').length <= levels);
+}

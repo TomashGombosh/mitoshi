@@ -33,7 +33,8 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 - The interface passes item IDs to the engine, never file paths.
 - The engine rechecks every item immediately before deleting it.
 - An item's ID reflects what the user saw, so it stops matching when a worktree gets new commits or ignored files.
-- Live meters are read by the extension. Disk and project scans run in the engine, a few times a day and when the panel opens.
+- Live meters are read by the extension. Disk and project scans run in the engine, a few times a day and when the panel opens. A scan runs
+  every cleaner at the same time, each in an engine process of its own.
 - Without the helper installed, its items show how to install it. Everything else works.
 
 ## Cleaners
@@ -63,7 +64,8 @@ Mitoshi never deletes them.
    whole home folder or disk as a project folder.
 4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
 5. "In use" means a running process works in the folder or names it; for caches and emulators, also that it holds a
-   file there open. The check must exclude Mitoshi's own processes.
+   file there open. Mitoshi's own processes never count: the engine and everything it
+   started, including the engines of a scan that runs its checks at the same time.
 6. Build folders and dependencies are not offered while in use or recently changed: a file anywhere in the checkout
    changed in the last 24 hours. Each must also be ignored by Git, hold no tracked files and sit beside a matching
    project file.

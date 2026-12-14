@@ -2,7 +2,7 @@ import GLib from 'gi://GLib';
 
 import {clean} from '../../extension/engine/app/clean.js';
 import {largeFolderCleaner} from '../../extension/engine/cleaners/large-folders.js';
-import {largeFolders, outermost, withoutFolders} from '../../extension/engine/domain/large-folders.js';
+import {largeFolders, outermost, withinLevels, withoutFolders} from '../../extension/engine/domain/large-folders.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
@@ -23,23 +23,27 @@ test('excluded folders are taken off the folders that hold them, once', () => {
         [folder('/h', 100), folder('/h/a', 60), folder('/h/a/b', 50), folder('/h/c', 40)],
         [folder('/h/a/b', 50)]),
     [folder('/h', 50), folder('/h/a', 10), folder('/h/c', 40)]);
+    assertEqual(withinLevels(['/h', '/h/a', '/h/a/b', '/h/a/b/c'].map(path => folder(path, 1)), '/h', 2)
+        .map(one => one.path), ['/h', '/h/a', '/h/a/b']);
 });
 
 test('large folders are reported, without what is covered, chosen or ignored', () => withFolder(async home => {
     const big = 'x'.repeat(2 * MEGABYTE);
-    for (const folder of ['videos', 'models/llm', 'code[1]/build', 'private', '.cache/covered', 'small'])
+    for (const folder of ['videos', 'models/llm', 'code[1]/build', 'private', '.cache/covered', 'small',
+        'photos/2026/summer', 'tools/share/store', 'deep/x/y/z'])
         write(`${home}/${folder}/file`, folder === 'small' ? 'x' : big);
     const cleaner = largeFolderCleaner({
         home,
         loadConfig: () => ({projectFolders: [`${home}/code[1]`], ignore: [`${home}/private`]}),
-        covered: [`${home}/.cache/covered`],
+        // Three and four levels down: measured by the same walk, and apart.
+        covered: [`${home}/.cache/covered`, `${home}/tools/share/store`, `${home}/deep/x/y/z`],
         thresholdBytes: MEGABYTE,
     });
     const {findings, errors} = cleaner.scan();
 
     assertEqual(errors, []);
     assertEqual(findings.map(item => [item.label, item.kind]).sort(),
-        [['~/models/llm', 'report'], ['~/videos', 'report']]);
+        [['~/models/llm', 'report'], ['~/photos/2026', 'report'], ['~/videos', 'report']]);
 
     const report = await clean([cleaner], findings.map(item => item.id));
 
