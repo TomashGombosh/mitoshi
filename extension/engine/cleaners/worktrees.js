@@ -22,24 +22,30 @@ function mergeState(repository, {branch, head}, pullRequests) {
     return {merged, mergeCheck: 'pull request', pullRequest: pullRequest.number};
 }
 
-function inspect(repository, worktree, {config, pullRequests, runningPaths}) {
+function inspect(repository, worktree, {config, pullRequests, processPaths}) {
+    const size = sizeBytes(worktree.path);
     const {merged, mergeCheck, pullRequest} = mergeState(repository, worktree, pullRequests);
+    const ignored = git.ignoredEntries(worktree.path);
+    // Unsaved work and running processes are read last, closest to any removal.
     const blockers = worktreeBlockers({
         insideProjectFolders: isWithin(worktree.path, config.projectFolders),
         lockedInGit: worktree.lockedInGit,
         branch: worktree.branch,
+        containsCheckout: git.containsCheckout(worktree.path),
         operationInProgress: git.operationInProgress(worktree.path),
         uncommittedChanges: git.hasUncommittedChanges(worktree.path),
-        inUse: runningPaths.some(path => isWithin(path, [worktree.path])),
+        inUse: processPaths().some(path => isWithin(path, [worktree.path])),
         merged,
     });
     const name = GLib.path_get_basename(repository);
+    // The id stands for what the user saw: new commits or ignored files change it.
+    const state = JSON.stringify([worktree.path, worktree.head, worktree.branch, ignored]);
 
     return createFinding({
-        id: `worktree:${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, worktree.path, -1)}`,
+        id: `worktree:${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, state, -1)}`,
         label: `${name}: ${GLib.path_get_basename(worktree.path)}`,
         kind: Kind.PERMANENT,
-        sizeBytes: sizeBytes(worktree.path),
+        sizeBytes: size,
         blockers,
         details: {
             path: worktree.path,
@@ -47,13 +53,14 @@ function inspect(repository, worktree, {config, pullRequests, runningPaths}) {
             branch: worktree.branch,
             mergeCheck,
             pullRequest,
-            ignored: git.ignoredEntries(worktree.path),
+            ignored,
         },
     });
 }
 
 /**
- * Finds linked worktrees of the repositories in the user's project folders.
+ * Finds and removes linked worktrees of the repositories in the user's project
+ * folders.
  *
  * @param {object} dependencies
  * @param {() => {projectFolders: string[], ignore: string[]}} dependencies.loadConfig
@@ -61,6 +68,9 @@ function inspect(repository, worktree, {config, pullRequests, runningPaths}) {
  * @param {() => string[]} dependencies.processPaths
  */
 export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
+    // Where each finding of the last scan is, so removal never takes a path as input.
+    const located = new Map();
+
     return {
         name: 'worktrees',
         scan() {
@@ -70,9 +80,8 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
             if (config.projectFolders.length === 0)
                 errors.push('No project folders are chosen yet');
 
-            // Before any Git call, so none of them counts as using a worktree.
-            const runningPaths = processPaths();
             const seen = new Set();
+            located.clear();
 
             const attempt = (subject, action) => {
                 try {
@@ -100,16 +109,41 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
                             if (candidates.length === 0)
                                 return;
 
-                            const context = {config, runningPaths, pullRequests: pullRequests(main.path)};
+                            const context = {config, processPaths, pullRequests: pullRequests(main.path)};
                             for (const worktree of candidates) {
-                                attempt(worktree.path, () =>
-                                    findings.push(inspect(main.path, worktree, context)));
+                                attempt(worktree.path, () => {
+                                    const finding = inspect(main.path, worktree, context);
+                                    located.set(finding.id, {repository: main.path, path: worktree.path});
+                                    findings.push(finding);
+                                });
                             }
                         });
                     }
                 });
             }
             return {findings, errors};
+        },
+        remove(finding) {
+            const skip = reason => ({removed: false, reason});
+            const target = located.get(finding.id);
+            if (!target)
+                return skip('not found by the last scan');
+
+            const {repository, path} = target;
+            const worktree = git.worktrees(repository).slice(1).find(other => other.path === path);
+            const config = loadConfig();
+            if (!worktree || isWithin(path, config.ignore))
+                return skip('no longer a worktree to clean');
+
+            const current = inspect(repository, worktree,
+                {config, processPaths, pullRequests: pullRequests(repository)});
+            if (current.blockers.length > 0)
+                return skip(current.blockers.join(', '));
+            if (current.id !== finding.id)
+                return skip('changed since it was checked');
+
+            git.removeWorktree(repository, path);
+            return {removed: true, freedBytes: current.sizeBytes};
         },
     };
 }

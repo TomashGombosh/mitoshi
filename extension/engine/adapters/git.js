@@ -48,6 +48,17 @@ export function ignoredEntries(worktree) {
         '--exclude-standard', '--directory')));
 }
 
+/**
+ * Whether another checkout lies inside, for example in an ignored folder. Git
+ * calls the outer worktree clean, and removing it would delete the inner one.
+ * Downloaded dependencies and modules are not counted.
+ */
+export function containsCheckout(worktree) {
+    return output(['find', worktree, '-mindepth', '1',
+        '(', '-name', 'node_modules', '-o', '-name', '.terraform', ')', '-prune', '-o',
+        '-name', '.git', '!', '-samefile', `${worktree}/.git`, '-print', '-quit']) !== '';
+}
+
 export function operationInProgress(worktree) {
     const gitDirectory = output(git(worktree, 'rev-parse', '--absolute-git-dir')).trim();
     return ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply']
@@ -57,6 +68,16 @@ export function operationInProgress(worktree) {
 export function isAncestor(directory, ancestor, descendant) {
     // Status 1 means "no"; anything else, such as an unknown commit, is also not proof.
     return run(git(directory, 'merge-base', '--is-ancestor', ancestor, descendant)).status === 0;
+}
+
+/**
+ * Removes a linked worktree. Never forced, so Git refuses one with changes; the
+ * branch and stashes stay.
+ */
+export function removeWorktree(repository, path) {
+    // Git hides untracked files from its own check if the user's settings do.
+    output(['git', '-c', 'core.fsmonitor=false', '-c', 'status.showUntrackedFiles=normal',
+        '-C', repository, 'worktree', 'remove', '--', path]);
 }
 
 /**
