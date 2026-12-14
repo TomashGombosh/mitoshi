@@ -2,6 +2,7 @@
 
 import St from 'gi://St';
 
+import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -38,7 +39,10 @@ export default class MitoshiCleanerExtension extends Extension {
             this._wolf.actor.set_position(area.x + Math.max(0, area.width - size),
                 area.y + Math.max(0, area.height - size));
         };
-        Main.layoutManager.addChrome(this._wolf.actor, {affectsInputRegion: false});
+        // GNOME 46 needs this to let clicks through; GNOME 50 rejects the option.
+        const clickThrough = Config.PACKAGE_VERSION.startsWith('46')
+            ? {affectsInputRegion: false} : {};
+        Main.layoutManager.addChrome(this._wolf.actor, clickThrough);
         this._workAreaId = global.display.connect('workareas-changed', place);
         place();
     }
