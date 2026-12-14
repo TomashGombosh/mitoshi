@@ -54,7 +54,7 @@ npm run validate
 npm test
 ```
 
-## Scanning
+## Scanning and cleaning
 
 The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.json`:
 
@@ -64,11 +64,16 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 
 ```bash
 gjs -m extension/engine/main.js scan
+gjs -m extension/engine/main.js clean worktree:<id from the scan>
 ```
 
-It only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
+`scan` only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
 squash merges. Without it, only branches that came in through a merge commit count as merged.
+
+`clean` removes only the ids you give it, checking each one again first. It uses `git worktree remove` without
+`--force`, so branches and stashes stay, but ignored files in the folder are deleted with it. An id stops working when
+the worktree gets new commits or ignored files, so scan again.
 
 ## Licence
 

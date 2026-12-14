@@ -8,6 +8,7 @@
  * @param {string|null} facts.branch null when HEAD is detached
  * @param {boolean} facts.operationInProgress merge, rebase, cherry-pick or bisect
  * @param {boolean} facts.uncommittedChanges
+ * @param {boolean} facts.containsCheckout another Git checkout lies inside
  * @param {boolean} facts.inUse
  * @param {boolean} facts.merged
  * @returns {string[]} why it must not be removed; empty when it may be
@@ -24,6 +25,8 @@ export function worktreeBlockers(facts) {
         blockers.push('has a merge or rebase in progress');
     if (facts.uncommittedChanges)
         blockers.push('has uncommitted changes');
+    if (facts.containsCheckout)
+        blockers.push('contains another Git checkout');
     if (facts.inUse)
         blockers.push('in use');
     if (!facts.merged)
