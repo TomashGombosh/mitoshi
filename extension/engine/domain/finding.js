@@ -11,8 +11,10 @@ export const Kind = Object.freeze({
  * @param {string} fields.label what the user reads
  * @param {string} fields.kind one of Kind
  * @param {number} fields.sizeBytes space that removing it would free
+ * @param {string[]} [fields.blockers] why it must not be removed
+ * @param {object} [fields.details] facts to show the user
  */
-export function createFinding({id, label, kind, sizeBytes}) {
+export function createFinding({id, label, kind, sizeBytes, blockers = [], details = {}}) {
     if (!id)
         throw new Error('A finding needs an id');
     if (!label)
@@ -22,10 +24,10 @@ export function createFinding({id, label, kind, sizeBytes}) {
     if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0)
         throw new Error(`Finding ${id} has an invalid size: ${sizeBytes}`);
 
-    return Object.freeze({id, label, kind, sizeBytes});
+    return Object.freeze({id, label, kind, sizeBytes, blockers, details});
 }
 
-/** Permanent items are never ticked for the user. */
+/** Permanent and blocked items are never ticked for the user. */
 export function mayBePreselected(finding) {
-    return finding.kind === Kind.REBUILDABLE;
+    return finding.kind === Kind.REBUILDABLE && finding.blockers.length === 0;
 }

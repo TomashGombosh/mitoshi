@@ -113,7 +113,8 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 - **Moods:** `guard` at 80% disk used, under 15% memory available, or CPU above 90% for 5 minutes. `howl` at 90% disk used. `rest` after 5 minutes with CPU under 10% and nothing high.
 - **Notifications:** only for `howl`, at most once a day.
 - **Processes:** the panel shows what uses CPU and memory, and does not close anything.
-- **Merged check:** uses the `gh` command when present. Without it, only Git history is used, which misses squash merges.
+- **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges.
+- **Settings file:** chosen folders and the ignore list live in `~/.config/mitoshi-cleaner/config.json`, so the command line works without the extension.
 - **Old worktrees:** unmerged ones older than 30 days are reported, not offered for removal.
 - **Helper packaging:** a `.deb` on GitHub Releases.
 
