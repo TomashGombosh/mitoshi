@@ -1,4 +1,4 @@
-export const USAGE = 'Usage: gjs -m main.js scan | clean <id>...';
+export const USAGE = 'Usage: gjs -m main.js scan | clean <id>... | suggest';
 
 // What a scan prints. A path never matches, so none can be passed in.
 const ID = /^[a-z-]+:[0-9a-f]{64}$/;
@@ -7,7 +7,7 @@ const ID = /^[a-z-]+:[0-9a-f]{64}$/;
 export function parseArguments(args) {
     const [command, ...rest] = args;
 
-    if (command === 'scan' && rest.length === 0)
+    if ((command === 'scan' || command === 'suggest') && rest.length === 0)
         return {command};
     if (command === 'clean' && rest.length > 0 && rest.every(id => ID.test(id)))
         return {command, ids: rest};

@@ -3,7 +3,9 @@ import System from 'system';
 
 import {tests} from './harness.js';
 
-const directory = Gio.File.new_for_uri(import.meta.url).get_parent().get_child('engine');
+// `engine` needs only GJS; `ui` also needs a display.
+const suite = System.programArgs[0] ?? 'engine';
+const directory = Gio.File.new_for_uri(import.meta.url).get_parent().get_child(suite);
 const entries = directory.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
 
 let info;

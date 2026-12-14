@@ -45,14 +45,28 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 
 ## Development
 
-Needs `gjs` and `git`, and Node.js for linting only.
+Needs `gjs` and `git`, and Node.js for linting only. The preferences tests also need `gir1.2-adw-1` and `xvfb`.
 
 ```bash
 npm ci
 npm run lint
 npm run validate
 npm test
+npm run test:ui
 ```
+
+To try the extension, link it into GNOME, log out and back in, then enable it:
+
+```bash
+ln -s "$PWD/extension" ~/.local/share/gnome-shell/extensions/mitoshi-cleaner@tomashgombosh.github.io
+gnome-extensions enable mitoshi-cleaner@tomashgombosh.github.io
+```
+
+## Choosing folders
+
+Open **Preferences** from Mitoshi's top-bar menu. Add the folders that hold your projects, or pick a suggested one, and
+list any folders to leave alone. Changes are saved at once to `~/.config/mitoshi-cleaner/config.json`. Suggestions are
+folders that hold Git checkouts; your home folder, Desktop, Documents and Downloads are never suggested whole.
 
 ## Scanning and cleaning
 
@@ -65,6 +79,7 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 ```bash
 gjs -m extension/engine/main.js scan
 gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
+gjs -m extension/engine/main.js suggest
 ```
 
 `scan` only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
