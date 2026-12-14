@@ -64,7 +64,7 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 
 ```bash
 gjs -m extension/engine/main.js scan
-gjs -m extension/engine/main.js clean worktree:<id from the scan>
+gjs -m extension/engine/main.js clean <id from the scan>...
 ```
 
 `scan` only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
@@ -74,6 +74,11 @@ squash merges. Without it, only branches that came in through a merge commit cou
 `clean` removes only the ids you give it, checking each one again first. It uses `git worktree remove` without
 `--force`, so branches and stashes stay, but ignored files in the folder are deleted with it. An id stops working when
 the worktree gets new commits or ignored files, so scan again.
+
+It also reports dependency and build folders that can be made again: `node_modules`, `build`, `dist`, `target`,
+`.cxx` and `.terraform/providers`. One counts only if Git ignores it, tracks nothing inside it and a matching project
+file sits beside it. It is not removed while its checkout is in use or had a file change in the last 24 hours. The
+report says how to get each one back.
 
 ## Licence
 
