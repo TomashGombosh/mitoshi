@@ -9,10 +9,13 @@ import {scan} from './scan.js';
  * @param {Array<{name: string, prefix: string, scan: () => object,
  *     remove?: (finding: object) => {removed: boolean, reason?: string, freedBytes?: number}}>} cleaners
  * @param {string[]} ids
+ * @param {(event: object) => void} [progress] told when the check starts, and
+ *     before and after each item
  */
-export async function clean(cleaners, ids) {
+export async function clean(cleaners, ids, progress = () => {}) {
     const found = new Map();
     const errors = [];
+    progress({event: 'checking'});
     // Only the cleaners that own one of the ids need to look again.
     for (const cleaner of cleaners.filter(({prefix}) => ids.some(id => id.startsWith(`${prefix}:`)))) {
         const report = await scan([cleaner]);
@@ -27,30 +30,38 @@ export async function clean(cleaners, ids) {
     const rank = id => found.has(id) ? cleaners.indexOf(found.get(id).cleaner) : cleaners.length;
     const removed = [];
     const skipped = [];
-    for (const id of [...new Set(ids)].sort((a, b) => rank(a) - rank(b))) {
+    const order = [...new Set(ids)].sort((a, b) => rank(a) - rank(b));
+    const skip = item => {
+        skipped.push(item);
+        progress({event: 'skipped', ...item});
+    };
+    for (const [index, id] of order.entries()) {
         if (!found.has(id)) {
-            skipped.push({id, reason: 'not found: it changed or was removed since the scan'});
+            skip({id, reason: 'not found: it changed or was removed since the scan'});
             continue;
         }
         const {cleaner, finding} = found.get(id);
         const {label} = finding;
         if (finding.kind === Kind.REPORT) {
-            skipped.push({id, label, reason: 'Mitoshi only reports this, it never removes it'});
+            skip({id, label, reason: 'Mitoshi only reports this, it never removes it'});
             continue;
         }
         if (finding.blockers.length > 0) {
-            skipped.push({id, label, reason: finding.blockers.join(', ')});
+            skip({id, label, reason: finding.blockers.join(', ')});
             continue;
         }
+        progress({event: 'removing', id, label, index, total: order.length});
         try {
             const {removed: done, reason, freedBytes} = await cleaner.remove(finding);
-            if (done)
+            if (done) {
                 removed.push({id, label, freedBytes});
-            else
+                progress({event: 'removed', id, label, freedBytes});
+            } else {
                 // A removal can fail part of the way and still have freed space.
-                skipped.push({id, label, reason, ...freedBytes > 0 && {freedBytes}});
+                skip({id, label, reason, ...freedBytes > 0 && {freedBytes}});
+            }
         } catch (error) {
-            skipped.push({id, label, reason: error.message});
+            skip({id, label, reason: error.message});
         }
     }
 

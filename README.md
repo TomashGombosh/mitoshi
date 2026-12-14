@@ -98,6 +98,7 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 ```bash
 gjs -m extension/engine/main.js scan
 gjs -m extension/engine/main.js scan worktree
+gjs -m extension/engine/main.js scan --each
 gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 gjs -m extension/engine/main.js suggest
 gjs -m extension/engine/main.js programs
@@ -105,7 +106,9 @@ gjs -m extension/engine/main.js programs
 
 `programs` lists the programs using the most processor over one second, and the most memory. `scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
 repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,
-`emulator`, `trash` or `folder`.
+`emulator`, `trash` or `folder`. With `--each`, it prints a line of JSON for each check as soon as that check is done;
+`clean --each` likewise prints a line before and after each item, then the result. Every item says what removing it
+means in `effect`.
 
 For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including

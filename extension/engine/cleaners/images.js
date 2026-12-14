@@ -20,6 +20,9 @@ export function imageCleaner({podman}) {
             label: `Unused Podman images (${unused.length})`,
             kind: unused.some(madeOnThisComputer) ? Kind.PERMANENT : Kind.REBUILDABLE,
             sizeBytes: podman.unusedImageBytes(),
+            effect: unused.some(madeOnThisComputer)
+                ? 'Images built on this computer must be built again; the others download again when needed.'
+                : 'Podman downloads them again when a container needs them.',
             details: {images: unused.map(image => image.names[0] ?? image.id.slice(0, 12))},
         });
         // Every name, because Podman will not remove by id an image with several.

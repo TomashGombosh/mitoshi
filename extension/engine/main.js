@@ -6,7 +6,7 @@ import {realPath} from './adapters/folders.js';
 import {pullRequests} from './adapters/github.js';
 import {podmanTool} from './adapters/podman.js';
 import {pageSize, snapshot} from './adapters/programs.js';
-import {inParallel} from './adapters/parallel.js';
+import {inParallel, scanEach} from './adapters/parallel.js';
 import {ENGINE_VARIABLE, engineProcess, openPaths, processCommands, processPaths}
     from './adapters/processes.js';
 import {findRepositories} from './adapters/repositories.js';
@@ -69,10 +69,35 @@ function suggest() {
 const [script] = GLib.filename_from_uri(import.meta.url);
 
 // Every cleaner at the same time, each in an engine of its own.
-const scanAll = () => scan(inParallel(cleaners, kind => ({
+const engineFor = kind => ({
     argv: ['gjs', '-m', script, 'scan', kind],
     env: {[ENGINE_VARIABLE]: String(engine)},
-})));
+});
+const scanAll = () => scan(inParallel(cleaners, engineFor));
+
+const line = value => print(JSON.stringify(value));
+
+/** Prints what each cleaner found as soon as it is done, one line each. */
+function scanEachLine() {
+    const ids = new Set();
+    scanEach(cleaners, engineFor, (name, {findings, errors}) => {
+        for (const {id} of findings) {
+            // Cleaning selects by id, so a duplicate could remove the wrong item.
+            if (ids.has(id))
+                throw new Error(`Duplicate finding id: ${id}`);
+            ids.add(id);
+        }
+        line({check: name, findings, errors: errors.map(message => ({cleaner: name, message}))});
+    });
+    return null;
+}
+
+/** Prints a line before and after each item, then the result. */
+async function cleanEachLine(ids) {
+    const result = await clean(cleaners, ids, line);
+    line({event: 'done', ...result});
+    return null;
+}
 
 /** The programs using the most processor over one second, and the most memory. */
 function programs() {
@@ -83,15 +108,22 @@ function programs() {
 }
 
 const commands = {
-    scan: ({kind}) => kind ? scan(cleaners.filter(({prefix}) => prefix === kind)) : scanAll(),
-    clean: ({ids}) => clean(cleaners, ids),
+    scan: ({kind, each}) => {
+        if (each)
+            return scanEachLine();
+        return kind ? scan(cleaners.filter(({prefix}) => prefix === kind)) : scanAll();
+    },
+    clean: ({ids, each}) => each ? cleanEachLine(ids) : clean(cleaners, ids),
     suggest,
     programs,
 };
 
 try {
     const request = parseArguments(System.programArgs, cleaners.map(({prefix}) => prefix));
-    print(JSON.stringify(await commands[request.command](request)));
+    const result = await commands[request.command](request);
+    // Line by line commands have printed their lines already.
+    if (result !== null)
+        print(JSON.stringify(result));
 } catch (error) {
     printerr(error.message);
     System.exit(2);

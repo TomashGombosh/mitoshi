@@ -19,6 +19,7 @@ export function volumeCleaner({podman}) {
             label: `Podman volume: ${shown}`,
             kind: Kind.PERMANENT,
             sizeBytes: size,
+            effect: 'The data stored in this volume is lost.',
             details: {name, created},
         });
     }

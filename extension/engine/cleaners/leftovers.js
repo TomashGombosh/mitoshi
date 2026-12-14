@@ -36,6 +36,8 @@ function inspect(path, {config, now, activity}) {
         label: `${GLib.path_get_basename(checkout)}: ${path.slice(checkout.length + 1)}`,
         kind: Kind.REBUILDABLE,
         sizeBytes: size,
+        effect: restore === 'build the project again' ? 'Build the project again to get it back.'
+            : `Run ${restore} in ${GLib.path_get_basename(checkout)} to get it back.`,
         blockers: leftoverBlockers({containsCheckout, recentlyChanged, inUse}),
         details: {path, checkout, restore},
     });

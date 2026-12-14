@@ -45,6 +45,10 @@ function inspect(repository, worktree, {config, pullRequests, processPaths}) {
         label: `${name}: ${GLib.path_get_basename(worktree.path)}`,
         kind: Kind.PERMANENT,
         sizeBytes: size,
+        effect: ignored.length === 0
+            ? 'Deletes the checkout. The branch and stashes stay.'
+            : `Deletes the checkout, including ${ignored.length} ignored ${ignored.length === 1 ? 'file or folder' : 'files or folders'} ` +
+                'that Git cannot bring back. The branch and stashes stay.',
         blockers,
         details: {
             path: worktree.path,
