@@ -1,4 +1,4 @@
-# Mitoshi Cleaner: design brief (draft 2)
+# Mitoshi Cleaner: design brief (draft 3)
 
 ## The product
 
@@ -8,9 +8,12 @@ The project is open source and public: https://github.com/TomashGombosh/mitoshi-
 
 ## The character
 
-- A wolf guardian: calm, watchful and friendly. He warns but never scares or nags.
-- An original character. Please don't base him on an existing mascot, game, film or brand.
-- He sits on the screen all day, so his resting pose should be quiet and easy to ignore.
+Mitoshi already exists: see the artwork in [`assets/`](../assets) and the previews in the [README](../README.md). Please continue this look.
+
+- A grey timber wolf with ivory markings, crimson armour or cloth, gold trim and emeralds.
+- A guardian: calm, watchful and friendly. He warns but never scares or nags.
+- He must stay an original character. Don't add emblems, logos or copied designs from any game, film or brand.
+- His everyday pose should be quiet and easy to ignore.
 - He must be recognisable as a silhouette alone, down to 16 px.
 
 ## Where he appears
@@ -24,57 +27,65 @@ The project is open source and public: https://github.com/TomashGombosh/mitoshi-
 
 ## Moods
 
-| State | When it shows | What it should feel like | Priority |
-|---|---|---|---|
-| `sleeping` | All is well | Curled up, peaceful | Must have |
-| `alert` | Disk, memory or CPU is getting high | Head up, ears forward | Must have |
-| `howling` | Urgent, such as a nearly full disk | Howling: clear, not aggressive | Must have |
-| `hunting` | Cleaning is running | Focused, in motion | Must have |
-| `proud` | Cleaning finished | Pleased, relaxed | Nice to have |
-| `puzzled` | A check or a cleanup failed | Head tilted | Nice to have |
+Six poses are drawn, as 256 px PNG files in `assets/desktop/`.
+
+| Pose | When it shows | Drawn |
+|---|---|---|
+| `watch` | Normal operation; the everyday pose | Yes |
+| `rest` | Low usage | Yes |
+| `guard` | Disk, memory or CPU is getting high | Yes |
+| `howl` | Urgent, such as a nearly full disk | Yes |
+| `patrol` | Cleaning is running | Yes |
+| `play` | Cleaning finished | Yes |
+| `puzzled` | A check or a cleanup failed; head tilted | No (nice to have) |
 
 The moods must differ by pose, not only by colour.
 
-## Deliverables
+## Already done
 
-1. **Desktop art**, one SVG per state: `mitoshi-<state>.svg`
-2. **Top bar icons**, one per must-have state: `mitoshi-<state>-symbolic.svg`
-3. **App icon**: `mitoshi-app.svg`, plus a 512 px PNG
-4. **Panel mockup** in light and dark (see below)
-5. **Small colour palette** with hex values, including colours for "safe", "needs rebuilding" and "permanent"
-6. **Editable source file** (Figma or similar) with named layers
+- The six poses above.
+- The top bar wolf head: `assets/top-bar/mitoshi-symbolic.svg`, with black and white PNG versions.
+
+## Still needed
+
+1. **Larger desktop art:** each pose as `mitoshi-<pose>.png`, 512 × 512 px.
+2. **Separate parts** for `watch`, `rest` and `guard` (see Animation).
+3. **Top bar icons** for `guard`, `howl` and `patrol`: `mitoshi-<pose>-symbolic.svg`.
+4. **App icon:** a head based on `patrol`, the project emblem, as a 512 px PNG.
+5. **Panel mockup** in light and dark (see below).
+6. **Small colour palette** with hex values, including colours for "safe", "needs rebuilding" and "permanent".
+7. **Editable source files** with named layers.
 
 ## Technical rules
 
 **Desktop art**
-- SVG on a 512 × 512 canvas with a transparent background.
-- The same ground line and centre in every state, so he doesn't jump when the mood changes.
-- Vector shapes and simple gradients only: no embedded bitmaps, filters, blur, text or fonts.
-- Readable on both very dark and very light wallpapers, for example with a thin rim around the silhouette.
+- PNG on a 512 × 512 canvas with a transparent background. It shows at 256 px, so this stays sharp on high-resolution screens.
+- The same ground line and centre in every pose, so he doesn't jump when the mood changes.
+- No text, and no shadow or glow that only works on one background.
+- Readable on both very dark and very light wallpapers.
 
 **Top bar icons**
-- Drawn on a 16 × 16 grid.
+- SVG drawn on a 16 × 16 grid.
 - One flat colour, filled shapes only (convert strokes to outlines), no gradients. The system recolours them.
 
 **Animation (first release)**
 
 The code does the moving, so please supply still parts, not animated files.
 
-| Animation | Moods | What we need from you |
+| Animation | Poses | What we need from you |
 |---|---|---|
-| Breathing | `sleeping`, `alert` | Nothing extra: the code gently stretches the whole wolf up from the ground line |
-| Blinking | `alert` | Open and closed eyes as separate files |
-| Ear twitch | `sleeping`, `alert` | Each ear as a separate file, with a mark showing the point it turns around |
+| Breathing | `watch`, `rest`, `guard` | Nothing extra: the code gently stretches the whole wolf up from the ground line |
+| Blinking | `watch`, `rest`, `guard` | Open and closed eyes as separate files |
+| Ear twitch | `watch`, `rest`, `guard` | Each ear as a separate file, with a mark showing the point it turns around |
 
-For `sleeping` and `alert`, export these as well as the assembled image:
+For each of those three poses, export these as well as the assembled image:
 
-- `mitoshi-<state>-base.svg`: the wolf without ears (and, for `alert`, without eyes)
-- `mitoshi-<state>-ear-left.svg` and `mitoshi-<state>-ear-right.svg`
-- `mitoshi-alert-eyes-open.svg` and `mitoshi-alert-eyes-closed.svg`
+- `mitoshi-<pose>-base.png`: the wolf without ears and eyes
+- `mitoshi-<pose>-ear-left.png` and `mitoshi-<pose>-ear-right.png`
+- `mitoshi-<pose>-eyes-open.png` and `mitoshi-<pose>-eyes-closed.png`
+- `mitoshi-<pose>-front.png`, only if a crown or armour overlaps an ear or eye
 
-Every part uses the same 512 × 512 canvas, so the parts line up when stacked. Draw the head complete behind the ears, so no gap appears when an ear moves.
-
-More animation may come later, so keep the head, body and tail on separate named layers too.
+Every part uses the same 512 × 512 canvas, so the parts line up when stacked. Paint the head complete behind the ears, so no gap appears when an ear moves.
 
 ## Panel mockup
 

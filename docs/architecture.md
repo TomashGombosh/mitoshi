@@ -71,11 +71,26 @@ Other large folders are reported with an "Open folder" button. Mitoshi never del
 - Sent: categories, sizes, states, and folder, branch and process names. Never sent: paths, command lines, file contents. Home path and username are removed.
 - "Show what will be sent" is available before the first request.
 
+## Moods
+
+The artwork is in `assets/`.
+
+| Pose | Shown when |
+|---|---|
+| `watch` | Normal operation (default) |
+| `rest` | Low usage |
+| `guard` | Disk, memory or CPU is high |
+| `howl` | Critical |
+| `patrol` | Cleanup is running |
+| `play` | Cleanup is complete |
+
+A failed check has no pose yet.
+
 ## Animation
 
-The first release has three: breathing (`sleeping`, `alert`), blinking (`alert`) and an ear twitch (`sleeping`, `alert`).
+The first release has three: breathing, blinking and an ear twitch, each on `watch`, `rest` and `guard`.
 
-- Driven from JavaScript with GNOME Shell's animation system. SVG files are still images; parts are stacked as separate actors.
+- Driven from JavaScript with GNOME Shell's animation system. Desktop art is still PNG images; parts are stacked as separate actors.
 - Movement is occasional, to keep CPU use low.
 - Animation stops when animations are turned off in Ubuntu's settings or the wolf is hidden.
 - Every timer is removed when the extension is disabled.
@@ -91,8 +106,8 @@ The first release has three: breathing (`sleeping`, `alert`), blinking (`alert`)
 
 ## Proposed defaults, not yet confirmed
 
-- **Moods:** `alert` at 80% disk used, under 15% memory available, or CPU above 90% for 5 minutes. `howling` at 90% disk used.
-- **Notifications:** only for `howling`, at most once a day.
+- **Moods:** `guard` at 80% disk used, under 15% memory available, or CPU above 90% for 5 minutes. `howl` at 90% disk used. `rest` after 5 minutes with CPU under 10% and nothing high.
+- **Notifications:** only for `howl`, at most once a day.
 - **Processes:** the panel shows what uses CPU and memory, and does not close anything.
 - **Merged check:** uses the `gh` command when present. Without it, only Git history is used, which misses squash merges.
 - **Old worktrees:** unmerged ones older than 30 days are reported, not offered for removal.
