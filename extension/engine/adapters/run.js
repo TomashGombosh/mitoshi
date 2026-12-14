@@ -20,17 +20,30 @@ export function start(argv, {cwd, env = {}} = {}) {
         launcher.set_cwd(cwd);
 
     const process = launcher.spawnv(argv);
+    // Bytes rather than a C string: NUL-separated output must stay whole.
+    const decode = bytes => new TextDecoder().decode(bytes.toArray());
+    const result = (stdout, stderr) => ({
+        status: process.get_if_exited() ? process.get_exit_status() : -1,
+        stdout: decode(stdout),
+        stderr: decode(stderr),
+    });
     return {
         /** @returns {{status: number, stdout: string, stderr: string}} */
         finish() {
-            // Bytes rather than a C string: NUL-separated output must stay whole.
             const [, stdout, stderr] = process.communicate(null, null);
-            const decode = bytes => new TextDecoder().decode(bytes.toArray());
-            return {
-                status: process.get_if_exited() ? process.get_exit_status() : -1,
-                stdout: decode(stdout),
-                stderr: decode(stderr),
-            };
+            return result(stdout, stderr);
+        },
+        /**
+         * Calls `done` with the result once the program ends, from the main
+         * loop, which must be running.
+         *
+         * @param {(result: {status: number, stdout: string, stderr: string}) => void} done
+         */
+        finishLater(done) {
+            process.communicate_async(null, null, (_source, answer) => {
+                const [, stdout, stderr] = process.communicate_finish(answer);
+                done(result(stdout, stderr));
+            });
         },
     };
 }

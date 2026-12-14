@@ -84,7 +84,7 @@ test('only npm commands that fill the cache count', () => {
     const writing = [['npm ci'], ['npm install left-pad'], ['npm --no-audit i'],
         ['node', '/usr/lib/node_modules/npm/bin/npm-cli.js', 'update']];
     const idle = [['npm exec some-server'], ['npm run install-hooks'], ['npm test'], ['pnpm', 'install'],
-        ['node', 'server.js', 'install'], []];
+        ['node', 'server.js', 'install'], ['bash', '-c', 'echo npm cache'], ['sh', '-c', 'cd app && npm install'], []];
 
     assertEqual(writing.map(isNpmWriting), writing.map(() => true));
     assertEqual(idle.map(isNpmWriting), idle.map(() => false));

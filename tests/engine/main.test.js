@@ -74,6 +74,35 @@ test('one kind of item can be scanned alone', () => withFolder(home => {
     assertEqual([report.findings.map(finding => finding.label), report.errors], [['npm cache'], []]);
 }));
 
+const lines = text => text.split('\n').filter(Boolean).map(entry => JSON.parse(entry));
+
+test('a scan can print each check as it finishes', () => withFolder(home => {
+    write(`${home}/.npm/_cacache/content`, 'x');
+
+    const checks = lines(runEngine(home, 'scan', '--each').stdout);
+
+    assertEqual(checks.map(check => check.check).sort(), ['Podman images', 'Podman volumes', 'Trash', 'caches',
+        'emulators', 'large folders', 'leftovers', 'worktrees']);
+    const caches = checks.find(check => check.check === 'caches');
+    assertEqual([caches.findings.map(finding => finding.label), caches.errors], [['npm cache'], []]);
+    assertEqual(checks.find(check => check.check === 'worktrees').errors,
+        [{cleaner: 'worktrees', message: 'No project folders are chosen yet'}]);
+}));
+
+test('cleaning can print each item before and after', () => withFolder(home => {
+    write(`${home}/.npm/_cacache/content`, 'x');
+    const [cache] = JSON.parse(runEngine(home, 'scan', 'cache').stdout).findings;
+    const gone = `cache:${'0'.repeat(64)}`;
+
+    const events = lines(runEngine(home, 'clean', '--each', cache.id, gone).stdout);
+
+    assertEqual(events.map(({event, label}) => [event, label ?? null]), [
+        ['checking', null], ['removing', 'npm cache'], ['removed', 'npm cache'], ['skipped', null], ['done', null]]);
+    assertEqual([events[1].index, events[1].total], [0, 2]);
+    assertEqual([events.at(-1).removed.length, events.at(-1).skipped.length], [1, 1]);
+    assertEqual(GLib.file_test(`${home}/.npm/_cacache`, GLib.FileTest.EXISTS), false);
+}));
+
 test('programs started by Mitoshi never count as using a folder', () => withFolder(async home => {
     write(`${home}/.npm/_cacache/content`, 'x');
     const blockers = variables =>
@@ -124,11 +153,11 @@ test('the engine reports an id it does not know', () => withFolder(home => {
 }));
 
 test('the engine refuses unknown commands and path arguments', () => withFolder(home => {
-    for (const args of [[], ['erase'], ['scan', '/tmp'], ['scan', 'nothing'], ['scan', 'cache', 'trash'], ['programs', 'all'],
+    for (const args of [[], ['erase'], ['scan', '/tmp'], ['scan', 'nothing'], ['scan', 'cache', 'trash'], ['programs', 'all'], ['scan', 'cache', '--each'], ['clean', '--each'],
         ['clean'], ['clean', '/tmp'], ['clean', 'worktree:/tmp']]) {
         const result = runEngine(home, ...args);
         assertEqual(result.succeeded, false);
         assertEqual(result.stdout, '');
-        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind] | clean <id>... | suggest | programs');
+        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind | --each] | clean [--each] <id>... | suggest | programs');
     }
 }));

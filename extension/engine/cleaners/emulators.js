@@ -49,6 +49,7 @@ export function emulatorCleaner({home, loadConfig, usedPaths}) {
             label: `Android emulator: ${name}`,
             kind: Kind.PERMANENT,
             sizeBytes: size,
+            effect: 'Deletes the emulator and the apps and data stored in it.',
             blockers: inUse ? ['in use'] : [],
             details: {path: folder},
         });

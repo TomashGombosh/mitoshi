@@ -32,6 +32,7 @@ export function trashCleaner({trash, loadConfig, removePaths = folders.removePat
             id: findingId('trash', names, thrown),
             label: `Trash (${names.length} ${names.length === 1 ? 'item' : 'items'})`,
             kind: Kind.PERMANENT,
+            effect: 'Empties the Trash. The files cannot be restored.',
             // Something unreadable must not hide the rest of the Trash.
             sizeBytes: readableBytes(files),
             details: {path: trash},

@@ -2,7 +2,7 @@
 
 *Your silent guardian of memory.*
 
-Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension shows the wolf, whose pose follows the computer's processor, memory and disk. The cleanup panel is in development.
+Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension shows the wolf, whose pose follows the computer's processor, memory and disk, and a cleanup panel in its top-bar menu.
 
 [User guide](https://tomashgombosh.github.io/mitoshi/) · [Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
 
@@ -38,10 +38,11 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 |---|---|
 | `extension/` | What is published to the GNOME Extensions website |
 | `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
+| `extension/panel/` | The panel's rules, and the runner that reads the engine's lines |
 | `assets/` | Wolf artwork and top-bar icons |
 | `helper/` | Root helper, installed separately |
 | `tests/` | Tests, run with GJS |
-| `scripts/` | Repository checks |
+| `scripts/` | Repository checks, and the script that writes the panel's stylesheets |
 
 ## Development
 
@@ -54,6 +55,9 @@ npm run validate
 npm test
 npm run test:ui
 ```
+
+The panel's colours come from `assets/design-tokens.json`. After changing them or `assets/panel.template.css`, run
+`npm run styles` to write `extension/stylesheet-light.css` and `extension/stylesheet-dark.css`; a test fails until you do.
 
 To try the extension, link it into GNOME from the repository folder:
 
@@ -78,8 +82,24 @@ Every 5 seconds the extension reads the processor, memory and the fullest of the
 - **Howl** when a disk is 90% used or less than 5% of memory is available. Mitoshi then notifies you, at most once a day.
 - **Rest** after 5 quiet minutes, under 10% processor. **Watch** otherwise.
 
-The wolf stays raised until readings have been lower for a minute. The top-bar menu shows the readings and the programs
-using the most processor and memory. It never closes anything.
+The wolf stays raised until readings have been lower for a minute. The panel in the top-bar menu shows the readings and
+the programs using the most processor and memory. It never closes anything.
+
+## Cleaning up
+
+Open Mitoshi's top-bar menu. The panel checks for files to clean each time it opens, unless it checked in the last five
+minutes, and fills the list as each check finishes. **Review advice** lists every item with its size, what removing it
+means and its risk:
+
+- **✓ Safe**: download caches, which come back by themselves.
+- **↻ Needs rebuilding**: dependency and build folders, and Podman images that can be downloaded again.
+- **! Permanent**: worktrees, volumes, emulators, the Trash, and Podman images built on this computer. These never start
+  ticked.
+- **↗ Manual review**: large folders. Mitoshi only opens them for you.
+
+Locked items say why and cannot be ticked. **Submit** shows exactly what will go, including the ignored files inside a
+worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a
+minute and the panel lists what was freed and what was skipped, with the reason.
 
 ## Choosing folders
 
@@ -98,6 +118,7 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 ```bash
 gjs -m extension/engine/main.js scan
 gjs -m extension/engine/main.js scan worktree
+gjs -m extension/engine/main.js scan --each
 gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 gjs -m extension/engine/main.js suggest
 gjs -m extension/engine/main.js programs
@@ -105,7 +126,9 @@ gjs -m extension/engine/main.js programs
 
 `programs` lists the programs using the most processor over one second, and the most memory. `scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
 repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,
-`emulator`, `trash` or `folder`.
+`emulator`, `trash` or `folder`. With `--each`, it prints a line of JSON for each check as soon as that check is done;
+`clean --each` likewise prints a line before and after each item, then the result. Every item says what removing it
+means in `effect`.
 
 For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. An unmerged one with no commit and no changed file for 30 days is marked `untouched`, and is

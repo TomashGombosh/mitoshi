@@ -79,3 +79,22 @@ test('space freed by a removal that failed part of the way is counted', async ()
     assertEqual(report.skipped, [{id: 'x:a', label: 'A', reason: '1 could not be deleted', freedBytes: 3}]);
     assertEqual(report.freedBytes, 8);
 });
+
+test('clean tells what it does, item by item', async () => {
+    const cleaner = fakeCleaner([finding('a'), finding('busy', ['in use']), finding('b')],
+        item => item.id === 'x:b' ? {removed: false, reason: 'changed since it was checked'} : succeed());
+    const events = [];
+
+    const report = await clean([cleaner], ['x:a', 'x:busy', 'x:b', 'x:gone'], event => events.push(event));
+
+    assertEqual(events, [
+        {event: 'checking'},
+        {event: 'removing', id: 'x:a', label: 'A', index: 0, total: 4},
+        {event: 'removed', id: 'x:a', label: 'A', freedBytes: 5},
+        {event: 'skipped', id: 'x:busy', label: 'BUSY', reason: 'in use'},
+        {event: 'removing', id: 'x:b', label: 'B', index: 2, total: 4},
+        {event: 'skipped', id: 'x:b', label: 'B', reason: 'changed since it was checked'},
+        {event: 'skipped', id: 'x:gone', reason: 'not found: it changed or was removed since the scan'},
+    ]);
+    assertEqual([report.removed.length, report.skipped.length], [1, 3]);
+});

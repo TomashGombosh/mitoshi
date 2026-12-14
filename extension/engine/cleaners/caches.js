@@ -13,12 +13,14 @@ const CACHES = [
         folder: '.gradle/caches',
         usedIn: '.gradle',
         restore: 'Gradle downloads it again on the next build',
+        effect: 'Gradle downloads it again on the next build.',
     },
     {
         label: 'Gradle distributions',
         folder: '.gradle/wrapper/dists',
         usedIn: '.gradle',
         restore: 'the Gradle wrapper downloads its version again',
+        effect: 'The Gradle wrapper downloads its version again on the next build.',
     },
     {
         label: 'npm cache',
@@ -26,6 +28,7 @@ const CACHES = [
         usedIn: '.npm/_cacache',
         busy: isNpmWriting,
         restore: 'npm downloads packages again',
+        effect: 'npm downloads packages again when it needs them.',
     },
 ];
 
@@ -57,6 +60,7 @@ export function cacheCleaner({home, loadConfig, usedPaths, processCommands}) {
             label: cache.label,
             kind: Kind.REBUILDABLE,
             sizeBytes: size,
+            effect: cache.effect,
             blockers: inUse ? ['in use'] : [],
             details: {path, restore: cache.restore},
         });

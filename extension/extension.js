@@ -13,7 +13,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {createMeters} from './monitor/meters.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Notices} from './ui/notices.js';
-import {StatusMenu} from './ui/status-menu.js';
+import {Panel} from './ui/panel.js';
 import {Wolf} from './wolf/wolf.js';
 
 const READING_SECONDS = 5;
@@ -33,7 +33,18 @@ export default class MitoshiCleanerExtension extends Extension {
         this._panelIcon = new St.Icon({gicon: icon('mitoshi'), style_class: 'system-status-icon'});
         this._indicator.add_child(this._panelIcon);
 
-        this._status = new StatusMenu(this._indicator.menu, GLib.build_filenamev([this.path, 'engine', 'main.js']));
+        // A pose the panel asks for while cleaning, over the one the readings give.
+        this._override = null;
+        this._mood = initialMood;
+        this._panel = new Panel({
+            menu: this._indicator.menu,
+            extensionPath: this.path,
+            openPreferences: () => this.openPreferences(),
+            setPose: pose => {
+                this._override = pose;
+                this._showPose();
+            },
+        });
         this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const toggle = new PopupMenu.PopupSwitchMenuItem('Show Mitoshi', true);
         toggle.connect('toggled', (_item, visible) => {
@@ -61,7 +72,6 @@ export default class MitoshiCleanerExtension extends Extension {
         place();
 
         this._meters = createMeters({disks: [...new Set([GLib.get_home_dir(), '/'])]});
-        this._mood = initialMood;
         this._notices = new Notices({icon: icon('mitoshi-howl')});
         this._read();
         this._readingId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, READING_SECONDS, () => {
@@ -74,10 +84,15 @@ export default class MitoshiCleanerExtension extends Extension {
         const reading = this._meters.read();
         const previous = this._mood.pose;
         this._mood = nextMood(this._mood, reading);
-        this._wolf.setPose(this._mood.pose);
-        this._panelIcon.gicon = this._icon(POSE_ICONS[this._mood.pose] ?? 'mitoshi');
-        this._status.update(reading, this._mood);
+        this._showPose();
+        this._panel.update(reading, this._mood);
         this._notices.consider(previous, this._mood, reading);
+    }
+
+    _showPose() {
+        const pose = this._override ?? this._mood.pose;
+        this._wolf.setPose(pose);
+        this._panelIcon.gicon = this._icon(POSE_ICONS[pose] ?? 'mitoshi');
     }
 
     disable() {
@@ -89,13 +104,14 @@ export default class MitoshiCleanerExtension extends Extension {
         this._workAreaId = 0;
         this._notices?.destroy();
         this._notices = null;
-        this._status?.destroy();
-        this._status = null;
+        this._panel?.destroy();
+        this._panel = null;
         this._wolf?.destroy();
         this._wolf = null;
         this._indicator?.destroy();
         this._indicator = null;
         this._meters = null;
+        this._override = null;
         this._icon = null;
         this._panelIcon = null;
     }

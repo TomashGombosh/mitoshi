@@ -33,8 +33,11 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 - The interface passes item IDs to the engine, never file paths.
 - The engine rechecks every item immediately before deleting it.
 - An item's ID reflects what the user saw, so it stops matching when a worktree gets new commits or ignored files.
-- Live meters are read by the extension. Disk and project scans run in the engine, a few times a day and when the panel opens. A scan runs
-  every cleaner at the same time, each in an engine process of its own.
+- Live meters are read by the extension. Disk and project scans run in the engine when the panel opens; a scan less than
+  five minutes old is reused. A scan runs every cleaner at the same time, each in an engine process of its own, and the
+  panel lists each cleaner's items as soon as it finishes (`scan --each`).
+- The panel follows a cleanup line by line (`clean --each`). Closing the menu or turning the extension off never stops
+  a cleanup half way: a worktree could be left half removed.
 - Without the helper installed, its items show how to install it. Everything else works.
 
 ## Cleaners
@@ -92,8 +95,8 @@ The artwork is in `assets/`.
 | `patrol` | Cleanup is running |
 | `play` | Cleanup is complete |
 
-`patrol` and `play` are set while the panel cleans (#14). The others come from readings taken every 5 seconds by the
-extension:
+`patrol` is shown while the panel cleans, and `play` for a minute after, or until the result is closed. The others come
+from readings taken every 5 seconds by the extension:
 
 | Pose | When |
 |---|---|
@@ -107,8 +110,8 @@ extension:
 - Only starting to howl notifies, at most once a day. When it last did is kept in
   `~/.local/state/mitoshi-cleaner/state.json`, so logging in again does not repeat it.
 - A reading that cannot be taken is shown as unknown and raises nothing.
-- The top-bar menu shows the readings and the programs using the most processor and memory. Processes of one program
-  count together. Programs are measured only while the menu is open, by the engine's `programs` command, because
+- The panel shows the readings and the programs using the most processor and memory. Processes of one program
+  count together. Programs are measured only while the panel is open, by the engine's `programs` command, because
   reading every process takes longer than a frame. Nothing is ever closed.
 
 A failed check has no pose yet.

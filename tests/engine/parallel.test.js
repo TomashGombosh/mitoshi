@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {pullRequests} from '../../extension/engine/adapters/github.js';
-import {inParallel} from '../../extension/engine/adapters/parallel.js';
+import {inParallel, scanEach} from '../../extension/engine/adapters/parallel.js';
 import {processPaths} from '../../extension/engine/adapters/processes.js';
 import {output, runAll} from '../../extension/engine/adapters/run.js';
 import {scan} from '../../extension/engine/app/scan.js';
@@ -79,3 +79,38 @@ test('what the engine started never counts as using a folder', () => withFolder(
         assertEqual(processPaths(own).includes(root), false);
     });
 }));
+
+test('each scan is reported as soon as it is done, failures included', () => {
+    const scripts = {
+        slow: 'sleep 1; echo \'{"findings": [{"id": "slow:1"}], "errors": []}\'',
+        quick: 'echo \'{"findings": [], "errors": [{"message": "partly"}]}\'',
+        middle: 'sleep 0.4; echo "it broke" >&2; exit 3',
+    };
+    const cleaners = Object.keys(scripts).map(prefix => ({name: prefix, prefix}));
+    const begin = GLib.get_monotonic_time();
+    const reports = [];
+
+    scanEach(cleaners, kind => ({argv: ['sh', '-c', scripts[kind]]}), (name, report) =>
+        reports.push([name, report, Math.round((GLib.get_monotonic_time() - begin) / 100000) / 10]));
+
+    assertEqual(reports.map(([name, report]) => [name, report]), [
+        ['quick', {findings: [], errors: ['partly']}],
+        ['middle', {findings: [], errors: ['it broke']}],
+        ['slow', {findings: [{id: 'slow:1'}], errors: []}],
+    ]);
+    // The quick one did not wait for the slow one.
+    assertEqual([reports[0][2] < 0.4, reports[2][2] < 1.8], [true, true]);
+});
+
+test('a scan that cannot be reported stops the others being waited for', async () => {
+    const cleaners = [{name: 'a', prefix: 'a'}, {name: 'b', prefix: 'b'}];
+    let thrown = null;
+    try {
+        scanEach(cleaners, () => ({argv: ['sh', '-c', 'echo \'{"findings": [], "errors": []}\'']}), () => {
+            throw new Error('cannot print');
+        });
+    } catch (error) {
+        thrown = error.message;
+    }
+    assertEqual(thrown, 'cannot print');
+});

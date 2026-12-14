@@ -38,6 +38,7 @@ export function largeFolderCleaner({home, loadConfig, covered, thresholdBytes = 
                     label: `~/${path.slice(home.length + 1)}`,
                     kind: Kind.REPORT,
                     sizeBytes,
+                    effect: 'Mitoshi never removes this. Open it and decide what to keep.',
                     details: {path},
                 }));
             // What cannot be read inside an excluded folder does not change the report.
