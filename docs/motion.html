@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mitoshi · Motion preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#131c26;color:#f7eedb;font:16px system-ui;display:grid;min-height:100svh;place-items:center}
+main{width:min(92vw,540px);padding:28px 0}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:26px;letter-spacing:-1px;margin:0}
+small{color:#97b5bd;letter-spacing:.12em}
+section{margin:22px 0;display:grid;place-items:center;height:340px;background:radial-gradient(ellipse at 45% 120%,#42767a,#253b50 68%,#233247);border-radius:24px}
+.light{background:linear-gradient(160deg,#fff5dd,#d4e2ee)}
+#wolf{width:256px;height:256px;position:relative}
+img{position:absolute;width:100%;height:100%;inset:0}
+button{font:inherit;color:inherit;border:none;background:#293846;padding:10px 16px;border-radius:24px;cursor:pointer}
+[aria-pressed=true]{color:#122530;background:#91e4c7}
+label{font-size:14px}input{accent-color:#91e4c7}
+footer{margin-top:22px;color:#bfced8}
+</style>
+<main>
+<header><h1>Mitoshi <small>ミトシ</small></h1><small>256 × 256</small></header>
+<section><div id="wolf" role="img" aria-label="Sleeping wolf"></div></section>
+<nav><button id="sleeping" aria-pressed="true">Sleeping</button><button id="alert" aria-pressed="false">Alert</button><button id="pause" aria-pressed="false">Pause</button></nav>
+<footer><span id="status" role="status"></span><label><input type="checkbox" id="light"> Light wallpaper</label></footer>
+</main>
+<script type="module">
+import {ground, poses, startMotion} from '../extension/wolf/motion.js';
+const byId = id => document.getElementById(id);
+const wolf = byId('wolf');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let mood = 'sleeping', paused = false, stop;
+wolf.style.transformOrigin = '50% ' + ground * 100 + '%';
+function render() {
+    stop?.();
+    wolf.replaceChildren();
+    wolf.setAttribute('aria-label', mood + ' wolf');
+    function layer(part) {
+        const img = new Image();
+        img.alt = '';
+        img.src = '../extension/wolf/mitoshi-' + mood + '-' + part + '.svg';
+        wolf.append(img);
+        return img;
+    }
+    layer('base');
+    const ears = {};
+    for (const [side, [x, y]] of Object.entries(poses[mood])) {
+        ears[side] = layer('ear-' + side);
+        ears[side].style.transformOrigin = x / 2 + 'px ' + y / 2 + 'px';
+    }
+    const open = mood === 'alert' && layer('eyes-open');
+    const closed = mood === 'alert' && layer('eyes-closed');
+    if (closed) closed.hidden = true;
+    for (const key of Object.keys(poses))
+        byId(key).setAttribute('aria-pressed', key === mood);
+    byId('pause').textContent = paused ? 'Resume' : 'Pause';
+    byId('pause').setAttribute('aria-pressed', paused);
+    byId('pause').disabled = reduced.matches;
+    byId('status').textContent = reduced.matches ? 'Reduced motion' : paused ? 'Paused' :
+        mood === 'alert' ? 'Breathing · Blink · Ear twitch' : 'Breathing · Ear twitch';
+    if (document.hidden || paused || reduced.matches) return;
+    stop = startMotion(mood, {
+        breathe(scale, ms) {
+            wolf.style.transition = 'transform ' + ms + 'ms ease-in-out';
+            wolf.style.transform = 'scaleY(' + scale + ')';
+        },
+        turn(side, angle, ms) {
+            ears[side].style.transition = 'transform ' + ms + 'ms ease-out';
+            ears[side].style.transform = 'rotate(' + angle + 'deg)';
+        },
+        closeEyes(value) {
+            open.hidden = value;
+            closed.hidden = !value;
+        },
+        reset() {
+            wolf.style.transition = 'none';
+            wolf.style.transform = 'none';
+        },
+    }, (ms, fn) => {
+        const id = setTimeout(fn, ms);
+        return () => clearTimeout(id);
+    });
+}
+for (const key of Object.keys(poses))
+    byId(key).onclick = () => { mood = key; render(); };
+byId('pause').onclick = () => { paused = !paused; render(); };
+byId('light').onchange = event => document.querySelector('section').classList.toggle('light', event.target.checked);
+document.addEventListener('visibilitychange', render);
+reduced.addEventListener('change', render);
+render();
+</script>
+</html>

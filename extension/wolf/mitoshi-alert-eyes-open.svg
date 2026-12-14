@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<path fill="#202839" d="M178 199 Q202 184 231 207 Q203 233 178 199Z"/>
+<path fill="#63e9bb" d="M188 199 Q205 194 222 207 Q200 221 188 199Z"/>
+<path fill="#202839" d="M199 197 Q212 196 211 207 Q203 216 199 197Z"/>
+<circle fill="white" cx="198" cy="201" r="3"/><g transform="translate(512 0) scale(-1 1)"><path fill="#202839" d="M178 199 Q202 184 231 207 Q203 233 178 199Z"/>
+<path fill="#63e9bb" d="M188 199 Q205 194 222 207 Q200 221 188 199Z"/>
+<path fill="#202839" d="M199 197 Q212 196 211 207 Q203 216 199 197Z"/>
+<circle fill="white" cx="198" cy="201" r="3"/></g>
+
+</svg>
