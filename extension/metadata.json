@@ -3,5 +3,5 @@
   "name": "Mitoshi Cleaner",
   "description": "A wolf that watches over a developer's computer and helps clean up leftover files.",
   "shell-version": ["46", "50"],
-  "url": "https://github.com/TomashGombosh/mitoshi-cleaner"
+  "url": "https://github.com/TomashGombosh/mitoshi"
 }

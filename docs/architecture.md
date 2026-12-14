@@ -135,12 +135,15 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 5. AI.
 6. Testing on both Ubuntu versions, then submission.
 
-## Proposed defaults, not yet confirmed
+## Defaults
+
+Confirmed by the owner.
 
 - **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges.
 - **Settings file:** chosen folders and the ignore list live in `~/.config/mitoshi-cleaner/config.json`, so the command line works without the extension.
 - **Folder suggestions:** up to eight folders that hold Git checkouts. Home, Desktop, Documents and Downloads are never suggested whole.
-- **Old worktrees:** unmerged ones older than 30 days are reported, not offered for removal.
+- **Old worktrees:** an unmerged worktree with no commit and no changed file for 30 days is marked `untouched`. It is
+  still never offered for removal, because unmerged work could be lost.
 - **Helper packaging:** a `.deb` on GitHub Releases.
 
 ## Risks
