@@ -1,0 +1,40 @@
+import js from '@eslint/js';
+import globals from 'globals';
+
+const gjsGlobals = {
+    ARGV: 'readonly',
+    console: 'readonly',
+    log: 'readonly',
+    logError: 'readonly',
+    print: 'readonly',
+    printerr: 'readonly',
+    TextDecoder: 'readonly',
+    TextEncoder: 'readonly',
+};
+
+const restrict = (patterns) => ({'no-restricted-imports': ['error', {patterns}]});
+
+export default [
+    js.configs.recommended,
+    {
+        languageOptions: {sourceType: 'module', globals: gjsGlobals},
+    },
+    {
+        files: ['eslint.config.js'],
+        languageOptions: {globals: globals.node},
+    },
+    {
+        files: ['extension/extension.js'],
+        rules: restrict([{
+            group: ['gi://Gtk*', 'gi://Gdk*', 'gi://Adw*'],
+            message: 'The shell process must not load GTK libraries.',
+        }]),
+    },
+    {
+        files: ['extension/engine/domain/**', 'extension/engine/app/**'],
+        rules: restrict([{
+            group: ['gi://*', 'resource://*', 'system'],
+            message: 'Rules and use cases stay independent of the platform.',
+        }]),
+    },
+];
