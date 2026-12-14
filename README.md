@@ -45,7 +45,7 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 
 ## Development
 
-Needs `gjs`, and Node.js for linting only.
+Needs `gjs` and `git`, and Node.js for linting only.
 
 ```bash
 npm ci
@@ -53,6 +53,22 @@ npm run lint
 npm run validate
 npm test
 ```
+
+## Scanning
+
+The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.json`:
+
+```json
+{"projectFolders": ["~/code"], "ignore": ["~/code/keep-this"]}
+```
+
+```bash
+gjs -m extension/engine/main.js scan
+```
+
+It only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
+it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
+squash merges. Without it, only branches that came in through a merge commit count as merged.
 
 ## Licence
 

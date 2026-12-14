@@ -39,10 +39,10 @@ jobs:
         ubuntu: ['24.04', '26.04']
     container: ubuntu:${{ matrix.ubuntu }}
     steps:
-      - name: Install GJS
+      - name: Install GJS and Git
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends gjs
+          apt-get install --yes --no-install-recommends ca-certificates gjs git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

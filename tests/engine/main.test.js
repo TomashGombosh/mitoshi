@@ -1,27 +1,29 @@
 import GLib from 'gi://GLib';
 
+import {output, run} from '../../extension/engine/adapters/run.js';
 import {assertEqual, test} from '../harness.js';
 
 const [main] = GLib.filename_from_uri(
     GLib.uri_resolve_relative(import.meta.url, '../../extension/engine/main.js', GLib.UriFlags.NONE));
 
+// An empty config folder, so the test never scans the user's own projects.
 function runEngine(...args) {
-    const [, stdout, stderr, status] = GLib.spawn_sync(
-        null, ['gjs', '-m', main, ...args], null, GLib.SpawnFlags.SEARCH_PATH, null);
-    const decode = bytes => new TextDecoder().decode(bytes).trim();
-    let succeeded = true;
+    const home = GLib.Dir.make_tmp('mitoshi-main-XXXXXX');
     try {
-        GLib.spawn_check_wait_status(status);
-    } catch {
-        succeeded = false;
+        const {status, stdout, stderr} = run(['env', `XDG_CONFIG_HOME=${home}`, 'gjs', '-m', main, ...args]);
+        return {succeeded: status === 0, stdout: stdout.trim(), stderr: stderr.trim()};
+    } finally {
+        output(['rm', '-rf', '--', home]);
     }
-    return {succeeded, stdout: decode(stdout), stderr: decode(stderr)};
 }
 
 test('the engine prints a scan report as JSON', () => {
     const result = runEngine('scan');
     assertEqual(result.succeeded, true);
-    assertEqual(JSON.parse(result.stdout), {findings: [], errors: []});
+    assertEqual(JSON.parse(result.stdout), {
+        findings: [],
+        errors: [{cleaner: 'worktrees', message: 'No project folders are chosen yet'}],
+    });
 });
 
 test('the engine refuses unknown commands and path arguments', () => {
