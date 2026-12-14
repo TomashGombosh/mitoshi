@@ -27,6 +27,7 @@ export default class MitoshiCleanerExtension extends Extension {
         this._indicator.menu.addMenuItem(toggle);
         this._indicator.menu.addAction('Preview sleeping', () => this._wolf.setMood('sleeping'));
         this._indicator.menu.addAction('Preview alert', () => this._wolf.setMood('alert'));
+        this._indicator.menu.addAction('Preferences', () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 
         const place = () => {

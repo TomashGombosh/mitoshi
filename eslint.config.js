@@ -31,6 +31,13 @@ export default [
         }]),
     },
     {
+        files: ['extension/prefs.js', 'extension/prefs/**'],
+        rules: restrict([{
+            group: ['gi://St*', 'gi://Shell*', 'gi://Clutter*', 'gi://Meta*', 'resource:///org/gnome/shell/ui/**'],
+            message: 'The preferences window runs outside the shell.',
+        }]),
+    },
+    {
         files: ['extension/engine/domain/**', 'extension/engine/app/**'],
         rules: restrict([{
             group: ['gi://*', 'resource://*', 'system'],

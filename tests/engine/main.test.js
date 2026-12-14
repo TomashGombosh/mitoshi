@@ -46,6 +46,16 @@ test('the engine sees that a running program holds a cache open', () => withFold
         assertEqual(JSON.parse(runEngine(home, 'scan').stdout).findings[0].blockers, ['in use']));
 }));
 
+test('the engine suggests folders that hold checkouts', () => withFolder(home => {
+    GLib.mkdir_with_parents(`${home}/code/app/.git`, 0o755);
+    GLib.mkdir_with_parents(`${home}/Documents/notes/.git`, 0o755);
+
+    assertEqual(JSON.parse(runEngine(home, 'suggest').stdout), {folders: [
+        {path: `${home}/code`, checkouts: 1},
+        {path: `${home}/Documents/notes`, checkouts: 1},
+    ]});
+}));
+
 test('the engine reports an id it does not know', () => withFolder(home => {
     const id = `worktree:${'0'.repeat(64)}`;
     const result = runEngine(home, 'clean', id);
@@ -60,6 +70,6 @@ test('the engine refuses unknown commands and path arguments', () => withFolder(
         const result = runEngine(home, ...args);
         assertEqual(result.succeeded, false);
         assertEqual(result.stdout, '');
-        assertEqual(result.stderr, 'Usage: gjs -m main.js scan | clean <id>...');
+        assertEqual(result.stderr, 'Usage: gjs -m main.js scan | clean <id>... | suggest');
     }
 }));

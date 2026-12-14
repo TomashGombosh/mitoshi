@@ -36,6 +36,11 @@ export function namesIn(path) {
     return names;
 }
 
+/** The path with every link followed. Parts that do not exist stay as they are. */
+export function realPath(path) {
+    return output(['realpath', '--canonicalize-missing', '--', path]).replace(/\n$/, '');
+}
+
 /** Whether `base/relative` is a folder reached without any link. */
 export function isPlainFolder(base, relative) {
     let path = base;

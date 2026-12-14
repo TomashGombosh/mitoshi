@@ -2,10 +2,11 @@ import GLib from 'gi://GLib';
 import System from 'system';
 
 import {loadConfig} from './adapters/config.js';
+import {realPath} from './adapters/folders.js';
 import {pullRequests} from './adapters/github.js';
 import {podmanTool} from './adapters/podman.js';
 import {openPaths, processCommands, processPaths} from './adapters/processes.js';
-import {output} from './adapters/run.js';
+import {findRepositories} from './adapters/repositories.js';
 import {clean} from './app/clean.js';
 import {scan} from './app/scan.js';
 import {cacheCleaner} from './cleaners/caches.js';
@@ -17,12 +18,11 @@ import {trashCleaner} from './cleaners/trash.js';
 import {volumeCleaner} from './cleaners/volumes.js';
 import {worktreeCleaner} from './cleaners/worktrees.js';
 import {parseArguments} from './cli.js';
-
-// Without links, as processes report the paths they use.
-const realPath = path => output(['realpath', '--canonicalize-missing', '--', path]).replace(/\n$/, '');
+import {suggestFolders} from './domain/suggest.js';
 
 const now = () => GLib.DateTime.new_now_utc().to_unix();
 const usedPaths = () => [...processPaths(), ...openPaths()];
+// Without links, as processes report the paths they use.
 const home = realPath(GLib.get_home_dir());
 const trash = `${realPath(GLib.get_user_data_dir())}/Trash`;
 const podman = podmanTool();
@@ -47,10 +47,26 @@ const cleaners = [
     }),
 ];
 
+/** Folders the user may want to choose, found by where their Git checkouts are. */
+function suggest() {
+    const broad = [GLib.UserDirectory.DIRECTORY_DESKTOP, GLib.UserDirectory.DIRECTORY_DOCUMENTS,
+        GLib.UserDirectory.DIRECTORY_DOWNLOAD]
+        .map(directory => GLib.get_user_special_dir(directory))
+        .concat(['Desktop', 'Documents', 'Downloads'].map(name => `${home}/${name}`))
+        .filter(path => path !== null)
+        .map(realPath);
+    return {folders: suggestFolders(findRepositories(home, {skipUnreadable: true}), {home, broad})};
+}
+
+const commands = {
+    scan: () => scan(cleaners),
+    clean: ids => clean(cleaners, ids),
+    suggest,
+};
+
 try {
     const {command, ids} = parseArguments(System.programArgs);
-    const report = command === 'clean' ? await clean(cleaners, ids) : await scan(cleaners);
-    print(JSON.stringify(report));
+    print(JSON.stringify(await commands[command](ids)));
 } catch (error) {
     printerr(error.message);
     System.exit(2);

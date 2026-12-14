@@ -59,7 +59,8 @@ Mitoshi never deletes them.
 
 1. Nothing is deleted without a submit and a confirmation.
 2. Permanent items are never ticked for the user.
-3. Project files are only touched inside the folders the user chose, minus an ignore list.
+3. Project files are only touched inside the folders the user chose, minus an ignore list. The preferences refuse the
+   whole home folder or disk as a project folder.
 4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
 5. "In use" means a running process works in the folder or names it; for caches and emulators, also that it holds a
    file there open. The check must exclude Mitoshi's own processes.
@@ -120,6 +121,7 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 - **Processes:** the panel shows what uses CPU and memory, and does not close anything.
 - **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges.
 - **Settings file:** chosen folders and the ignore list live in `~/.config/mitoshi-cleaner/config.json`, so the command line works without the extension.
+- **Folder suggestions:** up to eight folders that hold Git checkouts. Home, Desktop, Documents and Downloads are never suggested whole.
 - **Old worktrees:** unmerged ones older than 30 days are reported, not offered for removal.
 - **Helper packaging:** a `.deb` on GitHub Releases.
 

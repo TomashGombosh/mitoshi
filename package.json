@@ -6,7 +6,8 @@
   "scripts": {
     "lint": "eslint .",
     "validate": "gjs -m scripts/validate-metadata.js",
-    "test": "gjs -m tests/run.js"
+    "test": "gjs -m tests/run.js",
+    "test:ui": "GDK_BACKEND=x11 xvfb-run --auto-servernum gjs -m tests/run.js ui"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

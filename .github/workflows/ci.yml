@@ -39,10 +39,10 @@ jobs:
         ubuntu: ['24.04', '26.04']
     container: ubuntu:${{ matrix.ubuntu }}
     steps:
-      - name: Install GJS and Git
+      - name: Install GJS, Git and the preferences toolkit
         run: |
           apt-get update
-          apt-get install --yes --no-install-recommends ca-certificates gjs git
+          apt-get install --yes --no-install-recommends ca-certificates gjs git gir1.2-adw-1 xvfb xauth
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -50,3 +50,5 @@ jobs:
         run: gjs -m scripts/validate-metadata.js
       - name: Run tests
         run: gjs -m tests/run.js
+      - name: Test the preferences window
+        run: xvfb-run --auto-servernum gjs -m tests/run.js ui
