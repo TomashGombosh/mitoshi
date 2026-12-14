@@ -7,7 +7,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 export default class MitoshiCleanerExtension extends Extension {
     enable() {
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
-        // Placeholder until the wolf artwork arrives.
+        // Placeholder: the artwork in assets/ is not wired in yet.
         this._indicator.add_child(new St.Icon({
             icon_name: 'face-smile-symbolic',
             style_class: 'system-status-icon',
