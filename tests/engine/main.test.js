@@ -22,7 +22,8 @@ test('the engine prints a scan report as JSON', () => {
     assertEqual(result.succeeded, true);
     assertEqual(JSON.parse(result.stdout), {
         findings: [],
-        errors: [{cleaner: 'worktrees', message: 'No project folders are chosen yet'}],
+        errors: ['worktrees', 'leftovers']
+            .map(cleaner => ({cleaner, message: 'No project folders are chosen yet'})),
     });
 });
 

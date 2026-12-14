@@ -61,7 +61,9 @@ Other large folders are reported with an "Open folder" button. Mitoshi never del
 3. Project files are only touched inside the folders the user chose, minus an ignore list.
 4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
 5. "In use" means a running process works in the folder or names it. The check must exclude Mitoshi's own processes.
-6. Build folders and dependencies are not offered while in use or recently changed.
+6. Build folders and dependencies are not offered while in use or recently changed: a file anywhere in the checkout
+   changed in the last 24 hours. Each must also be ignored by Git, hold no tracked files and sit beside a matching
+   project file.
 7. The root helper is root-owned, accepts only an action name, finds its own targets and asks for the password on every run.
 
 ## AI
