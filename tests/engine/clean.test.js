@@ -1,12 +1,13 @@
 import {clean} from '../../extension/engine/app/clean.js';
 import {assertEqual, test} from '../harness.js';
 
-const finding = (id, blockers = []) => ({id, label: id.toUpperCase(), blockers});
+const finding = (id, blockers = []) => ({id: `x:${id}`, label: id.toUpperCase(), kind: 'rebuildable', blockers});
 
 function fakeCleaner(findings, remove) {
     const removals = [];
     return {
         name: 'fake',
+        prefix: 'x',
         removals,
         scan: () => ({findings, errors: []}),
         remove(item) {
@@ -20,33 +21,61 @@ const succeed = () => ({removed: true, freedBytes: 5});
 
 test('clean removes each ticked item once and adds up the space', async () => {
     const cleaner = fakeCleaner([finding('a'), finding('b'), finding('c')], succeed);
-    const report = await clean([cleaner], ['a', 'b', 'a']);
+    const report = await clean([cleaner], ['x:a', 'x:b', 'x:a']);
 
-    assertEqual(cleaner.removals, ['a', 'b']);
+    assertEqual(cleaner.removals, ['x:a', 'x:b']);
     assertEqual(report.removed.map(item => item.label), ['A', 'B']);
     assertEqual(report.freedBytes, 10);
 });
 
 test('clean never asks to remove a blocked or unknown item', async () => {
     const cleaner = fakeCleaner([finding('busy', ['in use', 'not merged'])], succeed);
-    const report = await clean([cleaner], ['busy', 'gone']);
+    const report = await clean([cleaner], ['x:busy', 'x:gone']);
 
     assertEqual(cleaner.removals, []);
     assertEqual(report.skipped, [
-        {id: 'busy', label: 'BUSY', reason: 'in use, not merged'},
-        {id: 'gone', reason: 'not found: it changed or was removed since the scan'},
+        {id: 'x:busy', label: 'BUSY', reason: 'in use, not merged'},
+        {id: 'x:gone', reason: 'not found: it changed or was removed since the scan'},
     ]);
 });
 
 test('a refusal or failure is reported and the rest still run', async () => {
     const cleaner = fakeCleaner([finding('a'), finding('b'), finding('c')], item => {
-        if (item.id === 'a')
+        if (item.id === 'x:a')
             throw new Error('permission denied');
-        return item.id === 'b' ? {removed: false, reason: 'in use'} : succeed();
+        return item.id === 'x:b' ? {removed: false, reason: 'in use'} : succeed();
     });
-    const report = await clean([cleaner], ['a', 'b', 'c']);
+    const report = await clean([cleaner], ['x:a', 'x:b', 'x:c']);
 
     assertEqual(report.skipped.map(item => item.reason), ['permission denied', 'in use']);
-    assertEqual(report.removed.map(item => item.id), ['c']);
+    assertEqual(report.removed.map(item => item.id), ['x:c']);
     assertEqual(report.freedBytes, 5);
+});
+
+test('only the cleaners that own a ticked id look again', async () => {
+    const wanted = fakeCleaner([finding('a')], succeed);
+    const other = {name: 'slow', prefix: 'slow', scan: () => {
+        throw new Error('scanned for nothing');
+    }};
+    const report = await clean([other, wanted], ['x:a']);
+
+    assertEqual([report.removed.length, report.errors], [1, []]);
+});
+
+test('something only reported is never removed', async () => {
+    const cleaner = fakeCleaner([{...finding('big'), kind: 'report'}], succeed);
+    const report = await clean([cleaner], ['x:big']);
+
+    assertEqual(cleaner.removals, []);
+    assertEqual(report.skipped[0].reason, 'Mitoshi only reports this, it never removes it');
+});
+
+test('space freed by a removal that failed part of the way is counted', async () => {
+    const cleaner = fakeCleaner([finding('a'), finding('b')], item => item.id === 'x:a'
+        ? {removed: false, reason: '1 could not be deleted', freedBytes: 3}
+        : succeed());
+    const report = await clean([cleaner], ['x:a', 'x:b']);
+
+    assertEqual(report.skipped, [{id: 'x:a', label: 'A', reason: '1 could not be deleted', freedBytes: 3}]);
+    assertEqual(report.freedBytes, 8);
 });

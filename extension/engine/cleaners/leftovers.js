@@ -2,6 +2,7 @@ import GLib from 'gi://GLib';
 
 import * as folders from '../adapters/folders.js';
 import * as git from '../adapters/git.js';
+import {findingId} from '../adapters/identity.js';
 import {sizeBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {LEFTOVER_NAMES, leftoverBlockers, restoreHint} from '../domain/leftover.js';
@@ -31,7 +32,7 @@ function inspect(path, {config, now, activity}) {
     const {recentlyChanged, inUse} = activity(checkout, now());
 
     return createFinding({
-        id: `leftover:${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1)}`,
+        id: findingId('leftover', path),
         label: `${GLib.path_get_basename(checkout)}: ${path.slice(checkout.length + 1)}`,
         kind: Kind.REBUILDABLE,
         sizeBytes: size,
@@ -59,6 +60,7 @@ export function leftoverCleaner({loadConfig, processPaths, now}) {
 
     return {
         name: 'leftovers',
+        prefix: 'leftover',
         scan() {
             const config = loadConfig();
             const findings = [];

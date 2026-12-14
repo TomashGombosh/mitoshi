@@ -44,7 +44,7 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 | `node_modules`, build folders | Rebuildable | No |
 | Terraform providers | Rebuildable | No |
 | Gradle and npm caches | Rebuildable | No |
-| Podman images | Rebuildable | No |
+| Podman images (one item) | Rebuildable; permanent if one exists only on this computer | No |
 | Podman volumes | Permanent | No |
 | Trash | Permanent | No |
 | Android emulators | Permanent | No |
@@ -52,7 +52,8 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 | System logs | Permanent | Yes |
 | Package cache | Rebuildable | Yes |
 
-Other large folders are reported with an "Open folder" button. Mitoshi never deletes them.
+Other folders of 5 GiB or more, one or two levels below the home folder, are reported with an "Open folder" button.
+Mitoshi never deletes them.
 
 ## Safety rules
 
@@ -60,7 +61,8 @@ Other large folders are reported with an "Open folder" button. Mitoshi never del
 2. Permanent items are never ticked for the user.
 3. Project files are only touched inside the folders the user chose, minus an ignore list.
 4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
-5. "In use" means a running process works in the folder or names it. The check must exclude Mitoshi's own processes.
+5. "In use" means a running process works in the folder or names it; for caches and emulators, also that it holds a
+   file there open. The check must exclude Mitoshi's own processes.
 6. Build folders and dependencies are not offered while in use or recently changed: a file anywhere in the checkout
    changed in the last 24 hours. Each must also be ignored by Git, hold no tracked files and sit beside a matching
    project file.

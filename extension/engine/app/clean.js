@@ -1,3 +1,4 @@
+import {Kind} from '../domain/finding.js';
 import {scan} from './scan.js';
 
 /**
@@ -5,14 +6,15 @@ import {scan} from './scan.js';
  * cleaner checks its item again before removing it. One failure does not stop
  * the rest.
  *
- * @param {Array<{name: string, scan: () => object,
- *     remove: (finding: object) => {removed: boolean, reason?: string, freedBytes?: number}}>} cleaners
+ * @param {Array<{name: string, prefix: string, scan: () => object,
+ *     remove?: (finding: object) => {removed: boolean, reason?: string, freedBytes?: number}}>} cleaners
  * @param {string[]} ids
  */
 export async function clean(cleaners, ids) {
     const found = new Map();
     const errors = [];
-    for (const cleaner of cleaners) {
+    // Only the cleaners that own one of the ids need to look again.
+    for (const cleaner of cleaners.filter(({prefix}) => ids.some(id => id.startsWith(`${prefix}:`)))) {
         const report = await scan([cleaner]);
         errors.push(...report.errors);
         for (const finding of report.findings)
@@ -32,21 +34,26 @@ export async function clean(cleaners, ids) {
         }
         const {cleaner, finding} = found.get(id);
         const {label} = finding;
+        if (finding.kind === Kind.REPORT) {
+            skipped.push({id, label, reason: 'Mitoshi only reports this, it never removes it'});
+            continue;
+        }
         if (finding.blockers.length > 0) {
             skipped.push({id, label, reason: finding.blockers.join(', ')});
             continue;
         }
         try {
-            const result = await cleaner.remove(finding);
-            if (result.removed)
-                removed.push({id, label, freedBytes: result.freedBytes});
+            const {removed: done, reason, freedBytes} = await cleaner.remove(finding);
+            if (done)
+                removed.push({id, label, freedBytes});
             else
-                skipped.push({id, label, reason: result.reason});
+                // A removal can fail part of the way and still have freed space.
+                skipped.push({id, label, reason, ...freedBytes > 0 && {freedBytes}});
         } catch (error) {
             skipped.push({id, label, reason: error.message});
         }
     }
 
-    const freedBytes = removed.reduce((total, item) => total + item.freedBytes, 0);
+    const freedBytes = [...removed, ...skipped].reduce((total, item) => total + (item.freedBytes ?? 0), 0);
     return {removed, skipped, freedBytes, errors};
 }
