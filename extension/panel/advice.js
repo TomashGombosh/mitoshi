@@ -1,4 +1,4 @@
-import {Kind, mayBePreselected} from '../engine/domain/finding.js';
+import {createFinding, Kind, mayBePreselected} from '../engine/domain/finding.js';
 
 /** The engine's checks, in the order the panel lists them, with their titles. */
 export const CHECKS = [
@@ -40,6 +40,42 @@ export function toneOf(mood, reason) {
 
 const NO_FOLDERS = 'No project folders are chosen yet';
 
+const SNAPSHOT_VERSION = 1;
+
+const isText = value => typeof value === 'string';
+
+function savedFinding(value) {
+    if (!Array.isArray(value?.blockers) || !value.blockers.every(isText))
+        throw new Error('A saved item has no list of reasons it is locked');
+    if (value.details === null || typeof value.details !== 'object' || Array.isArray(value.details))
+        throw new Error('A saved item has no details');
+    return createFinding(value);
+}
+
+/**
+ * A saved scan, checked as closely as one the engine prints, since anything
+ * may have changed the file. Throws if it cannot be used.
+ */
+export function readSnapshot(value) {
+    if (value?.version !== SNAPSHOT_VERSION)
+        throw new Error('The saved scan is from another version');
+    if (!Number.isFinite(value.finishedAt) || !(value.failure === null || isText(value.failure)) ||
+        !Array.isArray(value.lines))
+        throw new Error('The saved scan is incomplete');
+    const checks = new Set(CHECKS.map(([check]) => check));
+    const lines = value.lines.map(line => {
+        if (!checks.has(line?.check) || !Array.isArray(line.findings) || !Array.isArray(line.errors) ||
+            !line.errors.every(error => isText(error?.cleaner) && isText(error.message)))
+            throw new Error('The saved scan has a check that cannot be read');
+        return {
+            check: line.check,
+            findings: line.findings.map(savedFinding),
+            errors: line.errors.map(({cleaner, message}) => ({cleaner, message})),
+        };
+    });
+    return {finishedAt: value.finishedAt, failure: value.failure, lines};
+}
+
 /** Whether the user may tick it: Mitoshi never removes reports or locked items. */
 export const selectable = finding => finding.kind !== Kind.REPORT && finding.blockers.length === 0;
 
@@ -65,8 +101,8 @@ export function sentence(text) {
 }
 
 /**
- * What one scan found, check by check, and what the user ticked. Ticks are
- * kept by id across scans: an id stands for exactly what the user saw.
+ * What the last scan found, check by check, and what the user ticked. Ticks
+ * are kept by id across scans: an id stands for exactly what the user saw.
  */
 export class Advice {
     constructor() {
@@ -74,18 +110,24 @@ export class Advice {
         this.reset();
     }
 
-    /** Forgets the findings, not the ticks, as a new scan starts. */
+    /** Forgets the findings, not the ticks. */
     reset() {
         this.groups = new Map();
-        this.errors = [];
+        this._errors = new Map();
+        this._fresh = new Set();
         this.scanning = false;
         this.failure = null;
         this.finishedAt = null;
     }
 
+    /**
+     * A new scan starts. The last one's findings stay until each check
+     * reports again, so the list never empties while it refreshes.
+     */
     start() {
-        this.reset();
+        this._fresh = new Set();
         this.scanning = true;
+        this.failure = null;
     }
 
     /**
@@ -95,18 +137,56 @@ export class Advice {
     add({check, findings, errors}) {
         this.groups.set(check, [...findings].sort((a, b) =>
             Number(selectable(b)) - Number(selectable(a)) || b.sizeBytes - a.sizeBytes));
-        this.errors.push(...errors);
+        this._errors.set(check, errors);
+        this._fresh.add(check);
     }
 
-    /** @param {number} at seconds; @param {string|null} failure why the engine stopped */
+    /**
+     * @param {number} at wall-clock seconds
+     * @param {string|null} failure why the engine stopped
+     */
     finish(at, failure = null) {
         this.scanning = false;
         this.finishedAt = at;
         this.failure = failure;
+        // A check that no longer reports has nothing to show.
+        if (failure === null) {
+            for (const check of [...this.groups.keys()].filter(check => !this._fresh.has(check))) {
+                this.groups.delete(check);
+                this._errors.delete(check);
+            }
+        }
+    }
+
+    /** The scan was stopped: what it found so far stays. */
+    stop() {
+        this.scanning = false;
     }
 
     get checksDone() {
-        return this.groups.size;
+        return this._fresh.size;
+    }
+
+    /** Problems the checks reported, such as a repository that could not be read. */
+    get errors() {
+        return [...this._errors.values()].flat();
+    }
+
+    /** What to keep of the last scan, to show it again after the screen was locked. */
+    snapshot() {
+        return {
+            version: SNAPSHOT_VERSION,
+            finishedAt: this.finishedAt,
+            failure: this.failure,
+            lines: [...this.groups].map(([check, findings]) => ({check, findings, errors: this._errors.get(check)})),
+        };
+    }
+
+    /** @param {{finishedAt: number, failure: string|null, lines: object[]}} snapshot from `readSnapshot` */
+    restore({finishedAt, failure, lines}) {
+        this.reset();
+        lines.forEach(line => this.add(line));
+        this.finish(finishedAt, failure);
     }
 
     /** Groups in the panel's order, with their titles, as far as they have arrived. */
@@ -161,18 +241,29 @@ export class Advice {
     }
 }
 
-const minutes = seconds => Math.floor(seconds / 60);
+const AGES = [['day', 24 * 60 * 60], ['hour', 60 * 60], ['minute', 60]];
 
-/** The line under the overview saying how fresh the advice is. */
+/**
+ * The line under the overview saying how fresh the advice is.
+ *
+ * @param {Advice} advice
+ * @param {number} now wall-clock seconds
+ */
 export function checkedText(advice, now) {
     if (advice.scanning)
         return `Checking… ${advice.checksDone} of ${CHECKS.length}`;
     if (advice.finishedAt === null)
         return 'Not checked yet';
-    const ago = minutes(now - advice.finishedAt);
-    if (ago < 1)
-        return 'Checked just now';
-    return ago === 1 ? 'Checked a minute ago' : `Checked ${ago} minutes ago`;
+    const seconds = now - advice.finishedAt;
+    for (const [unit, length] of AGES) {
+        const count = Math.floor(seconds / length);
+        if (count >= 1) {
+            const article = unit === 'hour' ? 'an' : 'a';
+            return count === 1 ? `Checked ${article} ${unit} ago` : `Checked ${count} ${unit}s ago`;
+        }
+    }
+    // Also when the clock was turned back.
+    return 'Checked just now';
 }
 
 const TITLES = {

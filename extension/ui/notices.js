@@ -3,23 +3,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {shouldNotify} from '../monitor/mood.js';
-
-const percent = value => `${Math.round(value)}%`;
-
-/** What to say when the wolf starts to howl. */
-function message(reasons, reading) {
-    const disk = reasons.includes('disk') && reading.disk;
-    const memory = reasons.includes('memory') && reading.memory;
-    const lines = [
-        disk && `Disk ${percent(reading.disk.usedPercent)} used, ${GLib.format_size(reading.disk.freeBytes)} free.`,
-        memory && `Memory ${percent(reading.memoryAvailable)} available. ` +
-            'The Mitoshi menu shows which programs use the most.',
-    ].filter(Boolean);
-    const title = disk && memory ? 'Disk and memory nearly full'
-        : disk ? 'Disk nearly full' : 'Memory nearly full';
-    return {title, body: lines.join('\n')};
-}
+import {howlNotice, shouldNotify} from '../monitor/mood.js';
 
 /**
  * Tells the user when the wolf starts to howl, at most once a day. When it
@@ -29,10 +13,13 @@ export class Notices {
     /**
      * @param {object} options
      * @param {object} options.icon a Gio.Icon
+     * @param {() => number} [options.cleanableBytes] what the last scan found that can be cleaned
      * @param {string} [options.statePath]
      */
-    constructor({icon, statePath = GLib.build_filenamev([GLib.get_user_state_dir(), 'mitoshi-cleaner', 'state.json'])}) {
+    constructor({icon, cleanableBytes = () => 0,
+        statePath = GLib.build_filenamev([GLib.get_user_state_dir(), 'mitoshi-cleaner', 'state.json'])}) {
         this._icon = icon;
+        this._cleanableBytes = cleanableBytes;
         this._statePath = statePath;
     }
 
@@ -66,7 +53,12 @@ export class Notices {
             logError(error, 'Mitoshi could not record the notification');
             return;
         }
-        this._show(message(mood.reasons, reading));
+        this._show(howlNotice({
+            reasons: mood.reasons,
+            reading,
+            cleanableBytes: this._cleanableBytes(),
+            size: bytes => GLib.format_size(bytes),
+        }));
     }
 
     _show({title, body}) {
