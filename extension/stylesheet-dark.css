@@ -1,0 +1,52 @@
+/* Written by npm run styles. Do not edit. */
+/*
+ * The panel in Mitoshi's menu. `npm run styles` writes stylesheet-light.css and
+ * stylesheet-dark.css from this file: each at-sign and role name from
+ * design-tokens.json becomes that theme's colour. GNOME loads the one matching
+ * its theme.
+ */
+
+.mitoshi-panel { width: 400px; padding: 4px 16px 8px; }
+.mitoshi-screen { spacing: 12px; }
+.mitoshi-hero { spacing: 16px; }
+
+.mitoshi-title { font-size: 17px; font-weight: bold; color: #fafafa; }
+.mitoshi-copy { font-size: 14px; color: #fafafa; }
+.mitoshi-name { font-size: 14px; font-weight: 600; color: #fafafa; }
+.mitoshi-muted { font-size: 13px; color: #cbcbcf; }
+.mitoshi-value { font-size: 13px; color: #cbcbcf; padding-left: 12px; font-feature-settings: "tnum"; }
+.mitoshi-section-title { font-size: 13px; font-weight: bold; color: #cbcbcf; padding-top: 4px; }
+.mitoshi-locked { font-size: 13px; font-weight: 600; color: #cbcbcf; }
+.mitoshi-problem { font-size: 13px; color: #ffca81; padding: 12px; }
+.mitoshi-files { font-family: monospace; font-size: 12px; color: #cbcbcf; }
+
+.mitoshi-card { background-color: #37373b; border: 1px solid #505056; border-radius: 14px; padding: 12px; spacing: 10px; }
+.mitoshi-meter { spacing: 6px; }
+.mitoshi-track { height: 7px; border-radius: 4px; background-color: #505056; }
+.mitoshi-fill { height: 7px; border-radius: 4px; background-color: #80e5b5; }
+.mitoshi-fill-warning { background-color: #ffca81; }
+.mitoshi-fill-critical { background-color: #ff9b9e; }
+
+.mitoshi-scroll { max-height: 340px; background-color: #37373b; border: 1px solid #505056; border-radius: 14px; }
+.mitoshi-list .mitoshi-section-title { padding: 12px 12px 0; }
+.mitoshi-item { spacing: 6px; padding: 12px; border-bottom: 1px solid #505056; }
+.mitoshi-item .check-box StLabel { font-size: 14px; font-weight: 600; color: #fafafa; }
+.mitoshi-tag { font-size: 12px; font-weight: bold; }
+.mitoshi-tag-safe { color: #80e5b5; }
+.mitoshi-tag-rebuild { color: #ffca81; }
+.mitoshi-tag-permanent { color: #ff9b9e; }
+.mitoshi-tag-manual { color: #cbcbcf; }
+.mitoshi-note { background-color: #505056; border-radius: 10px; padding: 10px 12px; spacing: 2px; }
+.mitoshi-warning { font-weight: bold; color: #ff9b9e; }
+
+.mitoshi-footer { spacing: 8px; }
+.mitoshi-button { min-height: 40px; padding: 0 13px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #fafafa; background-color: #505056; }
+.mitoshi-button:hover { background-color: #505056; }
+.mitoshi-button:focus { box-shadow: 0 0 0 3px #9dcbff; }
+.mitoshi-primary { padding: 0 18px; color: #ffffff; background-color: #075849; }
+.mitoshi-primary:hover { background-color: #06473b; }
+.mitoshi-primary:active { background-color: #033f34; }
+.mitoshi-danger { padding: 0 18px; color: #ffffff; background-color: #ac2230; }
+.mitoshi-danger:hover { background-color: #951526; }
+.mitoshi-danger:active { background-color: #741020; }
+.mitoshi-button:insensitive { color: #cbcbcf; background-color: #505056; }

@@ -1,0 +1,51 @@
+/*
+ * The panel in Mitoshi's menu. `npm run styles` writes stylesheet-light.css and
+ * stylesheet-dark.css from this file: each at-sign and role name from
+ * design-tokens.json becomes that theme's colour. GNOME loads the one matching
+ * its theme.
+ */
+
+.mitoshi-panel { width: 400px; padding: 4px 16px 8px; }
+.mitoshi-screen { spacing: 12px; }
+.mitoshi-hero { spacing: 16px; }
+
+.mitoshi-title { font-size: 17px; font-weight: bold; color: @text; }
+.mitoshi-copy { font-size: 14px; color: @text; }
+.mitoshi-name { font-size: 14px; font-weight: 600; color: @text; }
+.mitoshi-muted { font-size: 13px; color: @muted; }
+.mitoshi-value { font-size: 13px; color: @muted; padding-left: 12px; font-feature-settings: "tnum"; }
+.mitoshi-section-title { font-size: 13px; font-weight: bold; color: @muted; padding-top: 4px; }
+.mitoshi-locked { font-size: 13px; font-weight: 600; color: @muted; }
+.mitoshi-problem { font-size: 13px; color: @warning; padding: 12px; }
+.mitoshi-files { font-family: monospace; font-size: 12px; color: @muted; }
+
+.mitoshi-card { background-color: @raised; border: 1px solid @divider; border-radius: 14px; padding: 12px; spacing: 10px; }
+.mitoshi-meter { spacing: 6px; }
+.mitoshi-track { height: 7px; border-radius: 4px; background-color: @divider; }
+.mitoshi-fill { height: 7px; border-radius: 4px; background-color: @meter; }
+.mitoshi-fill-warning { background-color: @warning; }
+.mitoshi-fill-critical { background-color: @critical; }
+
+.mitoshi-scroll { max-height: 340px; background-color: @raised; border: 1px solid @divider; border-radius: 14px; }
+.mitoshi-list .mitoshi-section-title { padding: 12px 12px 0; }
+.mitoshi-item { spacing: 6px; padding: 12px; border-bottom: 1px solid @divider; }
+.mitoshi-item .check-box StLabel { font-size: 14px; font-weight: 600; color: @text; }
+.mitoshi-tag { font-size: 12px; font-weight: bold; }
+.mitoshi-tag-safe { color: @positive; }
+.mitoshi-tag-rebuild { color: @warning; }
+.mitoshi-tag-permanent { color: @critical; }
+.mitoshi-tag-manual { color: @muted; }
+.mitoshi-note { background-color: @neutral; border-radius: 10px; padding: 10px 12px; spacing: 2px; }
+.mitoshi-warning { font-weight: bold; color: @critical; }
+
+.mitoshi-footer { spacing: 8px; }
+.mitoshi-button { min-height: 40px; padding: 0 13px; border-radius: 10px; font-size: 13px; font-weight: 600; color: @text; background-color: @neutral; }
+.mitoshi-button:hover { background-color: @divider; }
+.mitoshi-button:focus { box-shadow: 0 0 0 3px @focus; }
+.mitoshi-primary { padding: 0 18px; color: @on-action; background-color: @action; }
+.mitoshi-primary:hover { background-color: @hover; }
+.mitoshi-primary:active { background-color: @pressed; }
+.mitoshi-danger { padding: 0 18px; color: @on-action; background-color: @destructive; }
+.mitoshi-danger:hover { background-color: @danger-hover; }
+.mitoshi-danger:active { background-color: @danger-pressed; }
+.mitoshi-button:insensitive { color: @muted; background-color: @neutral; }
