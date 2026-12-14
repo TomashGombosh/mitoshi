@@ -1,6 +1,7 @@
 import GLib from 'gi://GLib';
 
 import * as git from '../adapters/git.js';
+import {findingId} from '../adapters/identity.js';
 import {findRepositories} from '../adapters/repositories.js';
 import {sizeBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
@@ -38,11 +39,9 @@ function inspect(repository, worktree, {config, pullRequests, processPaths}) {
         merged,
     });
     const name = GLib.path_get_basename(repository);
-    // The id stands for what the user saw: new commits or ignored files change it.
-    const state = JSON.stringify([worktree.path, worktree.head, worktree.branch, ignored]);
-
     return createFinding({
-        id: `worktree:${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, state, -1)}`,
+        // The id stands for what the user saw: new commits or ignored files change it.
+        id: findingId('worktree', worktree.path, worktree.head, worktree.branch, ignored),
         label: `${name}: ${GLib.path_get_basename(worktree.path)}`,
         kind: Kind.PERMANENT,
         sizeBytes: size,
@@ -73,6 +72,7 @@ export function worktreeCleaner({loadConfig, pullRequests, processPaths}) {
 
     return {
         name: 'worktrees',
+        prefix: 'worktree',
         scan() {
             const config = loadConfig();
             const findings = [];

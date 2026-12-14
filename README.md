@@ -82,6 +82,18 @@ It also reports dependency and build folders that can be made again: `node_modul
 file sits beside it. It is not removed while its checkout is in use or had a file change in the last 24 hours. The
 report says how to get each one back.
 
+Without choosing any folders, it also checks:
+
+| Item | What removing it costs | Left alone while |
+|---|---|---|
+| Gradle and npm download caches | Downloaded again when needed | Gradle runs, or npm is installing |
+| Podman images that no container uses, as one item | Downloaded again; marked permanent if one exists only on this computer | |
+| Podman volumes that no container uses | Their data, for good | |
+| Android emulators | Their apps and data, for good | the emulator runs |
+| Trash | Everything in it, for good | |
+
+Other folders of 5 GiB or more are listed so you can look at them. `clean` never removes them.
+
 ## Licence
 
 Code: [MIT](LICENSE). Artwork: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and AI disclosure](docs/brand-guidelines.md#attribution).

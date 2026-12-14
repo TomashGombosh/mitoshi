@@ -1,6 +1,8 @@
 export const Kind = Object.freeze({
     REBUILDABLE: 'rebuildable',
     PERMANENT: 'permanent',
+    // Shown so the user can look at it. Mitoshi never removes it.
+    REPORT: 'report',
 });
 
 /**
