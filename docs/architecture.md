@@ -1,0 +1,106 @@
+# Mitoshi Cleaner: architecture
+
+Mitoshi is a GNOME Shell extension with a wolf that watches a developer's Ubuntu computer (CPU, memory, disk, leftover development files), advises what to clean, and cleans it after the user submits.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Audience | Developers on Ubuntu |
+| 2 | Structure | A shell extension and a separate command-line engine |
+| 3 | What can be deleted | Rebuildable items, plus known permanent items |
+| 4 | Administrator cleanups | A small root helper |
+| 5 | Distribution | GNOME Extensions website; helper installed separately |
+| 6 | Engine | Written in GJS and bundled in the extension |
+| 7 | Advice | Fixed rules, plus optional AI |
+| 8 | AI data | Totals and names, with home path and username removed |
+| 9 | AI providers | Claude, OpenAI, Gemini, OpenRouter |
+| 10 | AI interaction | "Explain" buttons only, no chat |
+| 11 | Project discovery | The user chooses folders; tool caches are checked automatically |
+| 12 | Ubuntu versions | 26.04 LTS (GNOME 50) and 24.04 LTS (GNOME 46) |
+| 13 | Releases | One release with all features |
+| 14 | Licences | Code: MIT. Artwork: CC BY 4.0 |
+
+## Components
+
+```
+GNOME Shell extension            engine (GJS, subprocess)        root helper (separate install)
+  wolf, top bar icon, panel  ->    scan  -> findings as JSON  
+  live CPU and memory meters       clean <ids>              ->     pkexec: three fixed actions
+  preferences, AI "Explain"
+```
+
+- The interface passes item IDs to the engine, never file paths.
+- The engine rechecks every item immediately before deleting it.
+- Live meters are read by the extension. Disk and project scans run in the engine, a few times a day and when the panel opens.
+- Without the helper installed, its items show how to install it. Everything else works.
+
+## Cleaners
+
+| Cleaner | Kind | Needs helper |
+|---|---|---|
+| Git worktrees | Permanent | No |
+| `node_modules`, build folders | Rebuildable | No |
+| Terraform providers | Rebuildable | No |
+| Gradle and npm caches | Rebuildable | No |
+| Podman images | Rebuildable | No |
+| Podman volumes | Permanent | No |
+| Trash | Permanent | No |
+| Android emulators | Permanent | No |
+| Disabled snap versions | Permanent | Yes |
+| System logs | Permanent | Yes |
+| Package cache | Rebuildable | Yes |
+
+Other large folders are reported with an "Open folder" button. Mitoshi never deletes them.
+
+## Safety rules
+
+1. Nothing is deleted without a submit and a confirmation.
+2. Permanent items are never ticked for the user.
+3. Project files are only touched inside the folders the user chose, minus an ignore list.
+4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept.
+5. "In use" means a running process works in the folder or names it. The check must exclude Mitoshi's own processes.
+6. Build folders and dependencies are not offered while in use or recently changed.
+7. The root helper is root-owned, accepts only an action name, finds its own targets and asks for the password on every run.
+
+## AI
+
+- Off by default. It explains; it cannot add, tick or run a cleanup.
+- Two adapters: Anthropic, and the OpenAI-compatible format (OpenAI, Gemini, OpenRouter).
+- Keys are stored in the GNOME Keyring.
+- Sent: categories, sizes, states, and folder, branch and process names. Never sent: paths, command lines, file contents. Home path and username are removed.
+- "Show what will be sent" is available before the first request.
+
+## Animation
+
+The first release has three: breathing (`sleeping`, `alert`), blinking (`alert`) and an ear twitch (`sleeping`, `alert`).
+
+- Driven from JavaScript with GNOME Shell's animation system. SVG files are still images; parts are stacked as separate actors.
+- Movement is occasional, to keep CPU use low.
+- Animation stops when animations are turned off in Ubuntu's settings or the wolf is hidden.
+- Every timer is removed when the extension is disabled.
+
+## Build order (internal, one release)
+
+1. Engine that only scans.
+2. Cleaners that need no password, tested on throwaway folders and repositories.
+3. Wolf, its three animations and the panel.
+4. Root helper.
+5. AI.
+6. Testing on both Ubuntu versions, then submission.
+
+## Proposed defaults, not yet confirmed
+
+- **Moods:** `alert` at 80% disk used, under 15% memory available, or CPU above 90% for 5 minutes. `howling` at 90% disk used.
+- **Notifications:** only for `howling`, at most once a day.
+- **Processes:** the panel shows what uses CPU and memory, and does not close anything.
+- **Merged check:** uses the `gh` command when present. Without it, only Git history is used, which misses squash merges.
+- **Old worktrees:** unmerged ones older than 30 days are reported, not offered for removal.
+- **Helper packaging:** a `.deb` on GitHub Releases.
+
+## Risks
+
+- **Website review:** reviewers reject extensions that look AI-generated, and the developer must be able to explain the code. An extension that deletes files and starts processes is likely to be read closely.
+- **One large release:** problems in review or on 24.04 delay everything. GitHub Releases is the fallback.
+- **Two GNOME versions:** some interface code may differ between 46 and 50.
+- **Names sent to AI:** branch and folder names can reveal confidential work.
