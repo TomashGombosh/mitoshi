@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mitoshi · A quiet companion for your Ubuntu desktop</title>
+<meta name="description" content="Try Mitoshi’s read-only Git worktree scan and explore the planned Ubuntu cleanup panel.">
+<link rel="icon" href="assets/mitoshi-mark.svg">
+<link rel="stylesheet" href="assets/design-tokens.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf8f2;color:var(--midnight);font:17px/1.6 var(--family)}
+a{color:var(--link);text-underline-offset:4px}a:hover{color:var(--crimson)}a:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
+main,header,footer{width:min(1120px,92%);margin:auto}
+header,nav,footer,.brand,.links{display:flex;flex-wrap:wrap;align-items:center;gap:22px}
+header,footer{justify-content:space-between;padding:22px 0}header{border-bottom:1px solid #19202c25}nav a, .brand{font-weight:650;text-decoration:none;color:var(--midnight);font-size:15px}.brand{gap:10px;font-size:23px;letter-spacing:-1px}
+.hero{display:grid;grid-template-columns:1.24fr 1fr;align-items:center;gap:3%;padding:56px 0 64px}
+.art{display:grid;place-items:center;position:relative;isolation:isolate}
+.art:before{content:"";position:absolute;z-index:-1;width:88%;aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#e7eddb,#c4ddca);border:1px solid #afc9ae;box-shadow:inset 0 0 0 11px #faf8f2,inset 0 0 0 13px #d3ad57}
+.art img{width:100%;height:auto}small{font:bold 12px var(--family);letter-spacing:1.7px;text-transform:uppercase;color:var(--pine)}
+h1,h2,h3{line-height:1.08;margin:14px 0;letter-spacing:-.04em}
+h1,h2{font-family:Georgia,serif;font-weight:500}h1{font-size:clamp(48px,6vw,82px)}h1 em{color:var(--pine)}
+h2{font-size:clamp(34px,4vw,50px)}h3{font-size:21px;margin-top:30px}p{max-width:64ch;margin:12px 0 18px}.hero p{max-width:49ch;font-size:19px}
+.links{margin-top:28px;font-weight:bold;font-size:16px}.cta{background:var(--button-bg);color:white;padding:13px 21px;border-radius:var(--button-radius);text-decoration:none}.cta:hover{background:var(--button-hover);color:white}
+section+section,footer{padding:50px 0;border-top:1px solid #19202c30}.columns{display:grid;grid-template-columns:1fr 1.45fr;gap:7%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--midnight);color:var(--ivory);padding:20px;border-radius:14px;font:14px/1.75 var(--mono)}code{font:15px var(--mono);overflow-wrap:anywhere}
+aside{border-left:4px solid var(--gold);padding:4px 18px;background:#f3eddd;border-radius:0 12px 12px 0}
+.poses{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:28px 0}
+figure{margin:0;text-align:center}figure img{width:100%;height:auto}figcaption{font-size:14px}figcaption b{display:block;font-size:17px}details{padding:16px 0;border-bottom:1px solid #19202c24}summary{cursor:pointer;font-weight:bold}
+footer{font-size:14px}footer a{font-weight:650}
+@media(max-width:760px){.hero,.columns{grid-template-columns:1fr;gap:18px}.art{max-width:330px;margin:auto}.hero{padding:34px 0}.poses{grid-template-columns:repeat(3,1fr)}nav,header,.links{gap:14px}section+section{padding:32px 0}nav a{font-size:14px}}
+</style>
+<header><a class="brand" href="./index.html"><img width="42" height="42" alt="" src="assets/mitoshi-mark.svg">Mitoshi</a>
+<nav><a href="#start">Get started</a><a href="#wolf">The wolf</a><a href="#help">Help</a><a href="https://github.com/TomashGombosh/mitoshi">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div><small>Ubuntu · Developer preview</small>
+<h1>See what’s taking<br>up space.<br><em>Choose what goes.</em></h1>
+<p>Mitoshi is a quiet wolf for your Ubuntu desktop. Start with a read-only scan of Git worktrees and see what’s left behind after a project ships.</p>
+<div class="links"><a class="cta" href="#start">Run your first scan</a><a href="docs/panel.html">Explore the prototype →</a></div></div>
+<div class="art"><img src="assets/desktop/mitoshi-watch.png" alt="Mitoshi, a seated grey wolf with an emerald collar" width="512" height="512"></div>
+</section>
+<section class="columns"><div><small>Why Mitoshi</small><h2>A merged branch can still take up space.</h2></div>
+<div><p>You open a second checkout for a fix, merge the change and move on. Weeks later, its build outputs and dependencies are still there. A disk usage chart can tell you the size. You also need to know whether that checkout is still in use.</p>
+<p>We built Mitoshi to put that context next to the space you could recover. The scanner reports what it found and why an item might be blocked.</p>
+<aside><p><b>Available now</b> · Git worktree scanning, command-line removal and manual wolf animations. The cleanup panel, automatic resource alerts and AI explanations shown in this guide are prototypes. The scan command does not remove files.</p></aside></div></section>
+<section class="columns" id="start"><div><small>Get started</small><h2>Run a read-only scan</h2><p>Use a terminal on Ubuntu with Git and GJS installed. You can run the scanner without installing a Shell extension.</p></div>
+<div><h3>1. Get the source</h3>
+<pre>git clone https://github.com/TomashGombosh/mitoshi.git
+cd mitoshi</pre>
+<h3>2. Choose your project folders</h3>
+<p>Create the configuration directory if needed. Open the configuration file in your preferred editor. If it already exists, keep your current entries.</p>
+<pre>mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/mitoshi-cleaner"
+nano "${XDG_CONFIG_HOME:-$HOME/.config}/mitoshi-cleaner/config.json"</pre>
+<p>Example for repositories under <code>~/Projects</code>. Replace the paths with your own. The folder name <code>mitoshi-cleaner</code> is intentional.</p>
+<pre>{
+  "projectFolders": ["~/Projects"],
+  "ignore": ["~/Projects/archive"]
+}</pre>
+<h3>3. Inspect the report</h3>
+<pre>gjs -m extension/engine/main.js scan</pre>
+<p>Read <code>errors</code> first. A failed check can leave a project out of the results. Then review <code>findings</code> for worktrees, sizes and blockers. A finding is a reason to look closer, not permission to delete.</p>
+<p>If the GitHub CLI is available, the scanner can query GitHub for pull request history. Otherwise it uses Git history, which may miss squash merges. Review local paths before sharing a report.</p>
+<details><summary>Optional · Remove a linked worktree</summary>
+<p><strong>Running clean removes files immediately.</strong> There is no second prompt. Inspect the worktree and the ignored files in the report. Back up any local secrets, build inputs or other files you need. If you have doubts, stop after the scan.</p>
+<p>For an eligible worktree with no blockers, replace the placeholder below with the complete ID from the latest scan, including the <code>worktree:</code> prefix. Never supply a path.</p>
+<pre>gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'</pre>
+<p>Git removes the checkout, including its ignored files. Branches and stashes remain. Check <code>removed</code>, <code>skipped</code>, <code>freedBytes</code> and <code>errors</code>. If an ID has expired, scan again and review what changed.</p></details>
+</div></section>
+<section id="wolf"><small>Meet Mitoshi · ミトシ</small><h2>What the wolf is telling you</h2>
+<p>The planned desktop companion uses six poses. Even without colour, you can tell when something needs attention.</p>
+<div class="poses">
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-watch.png' alt=''><figcaption><b>Watch</b>Everyday</figcaption></figure>
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-rest.png' alt=''><figcaption><b>Rest</b>Low usage</figcaption></figure>
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-guard.png' alt=''><figcaption><b>Guard</b>High usage</figcaption></figure>
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-howl.png' alt=''><figcaption><b>Howl</b>Urgent</figcaption></figure>
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-patrol.png' alt=''><figcaption><b>Patrol</b>Cleaning</figcaption></figure>
+<figure><img width='512' height='512' loading='lazy' src='assets/desktop/mitoshi-play.png' alt=''><figcaption><b>Play</b>Finished</figcaption></figure>
+</div>
+<div class="columns"><div><h3>Try the wolf without installing anything</h3><p>Open the <a href="docs/motion.html">motion demo</a> and switch between Sleeping and Alert. It uses the earlier vector wolf. Pause the demo or turn on reduced motion in your system.</p></div>
+<div><h3>Practice a cleanup</h3><p>In the <a href="docs/panel.html">interactive prototype</a>, choose Review advice. Tick a sample item and select Submit to see exactly what would be removed. Choose Back to change your selection. All results are simulated.</p>
+<p><b>Safe</b> items regenerate automatically. <b>Needs rebuilding</b> means another download or build may be required. <b>Permanent</b> items may include unique files and start unchecked.</p></div></div>
+</section>
+<section id="help" class="columns"><h2>Common questions</h2><div>
+<details><summary>Why is the report empty?</summary><p>No configured folders means no repositories to check. Confirm your project path exists, check errors, and try a folder closer to the repository. Discovery stops four levels down and skips hidden subfolders and symbolic links.</p></details>
+<details><summary>How do I hide the wolf?</summary><p>In a development installation, open the top-bar menu and turn off Show Mitoshi. The current extension targets GNOME Shell 46 and 50 on Ubuntu 24.04 and 26.04. You can try the scan separately.</p></details>
+<details><summary>Does Mitoshi send my files to AI?</summary><p>The scan does not use an AI provider. The Explain screens use sample data. The planned feature is optional, with a chance to inspect the request before sending it.</p></details>
+<details><summary>How can I report a problem?</summary><p><a href="https://github.com/TomashGombosh/mitoshi/issues">Check existing issues</a> or open one with your Ubuntu and GNOME versions, the steps you took and the result. Redact user names, private paths and secrets.</p></details>
+</div></section>
+</main>
+<footer><span>Mitoshi contributors · MIT code · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 artwork</a> · AI-assisted</span><a href="docs/system.html">Design system</a><a href="https://github.com/TomashGombosh/mitoshi/blob/main/docs/brand-guidelines.md">Brand guide</a></footer>
+</html>
