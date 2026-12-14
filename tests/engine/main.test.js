@@ -98,6 +98,22 @@ test('the engines of a parallel scan do not count each other as using a folder',
     assertEqual(report.findings.find(finding => finding.label === 'npm cache').blockers, []);
 }));
 
+test('the engine lists the programs using the most processor and memory', () => withFolder(async home => {
+    // Busy for the whole second the engine measures, with half a gigabyte of its own.
+    const busy = ['gjs', '-c', "const block = new Uint8Array(512 * 1024 * 1024).fill(1); " +
+        "for (;;) block[Math.floor(Math.random() * block.length)]++;"];
+
+    await withProcess(busy, {}, () => {
+        GLib.usleep(1500000);
+        const {cpu, memory} = JSON.parse(runEngine(home, 'programs').stdout);
+
+        const gjs = cpu.find(program => program.name === 'gjs');
+        assertEqual([cpu.length <= 5, memory.length <= 5], [true, true]);
+        assertEqual(gjs.percent > 100 / 2 / GLib.get_num_processors(), true);
+        assertEqual(memory.find(program => program.name === 'gjs').bytes >= 512 * 1024 * 1024, true);
+    });
+}));
+
 test('the engine reports an id it does not know', () => withFolder(home => {
     const id = `worktree:${'0'.repeat(64)}`;
     const result = runEngine(home, 'clean', id);
@@ -108,11 +124,11 @@ test('the engine reports an id it does not know', () => withFolder(home => {
 }));
 
 test('the engine refuses unknown commands and path arguments', () => withFolder(home => {
-    for (const args of [[], ['erase'], ['scan', '/tmp'], ['scan', 'nothing'], ['scan', 'cache', 'trash'],
+    for (const args of [[], ['erase'], ['scan', '/tmp'], ['scan', 'nothing'], ['scan', 'cache', 'trash'], ['programs', 'all'],
         ['clean'], ['clean', '/tmp'], ['clean', 'worktree:/tmp']]) {
         const result = runEngine(home, ...args);
         assertEqual(result.succeeded, false);
         assertEqual(result.stdout, '');
-        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind] | clean <id>... | suggest');
+        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind] | clean <id>... | suggest | programs');
     }
 }));

@@ -2,9 +2,9 @@ import {URL} from 'node:url';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
-import {poses, startMotion} from '../extension/wolf/motion.js';
+import {fronts, ground, poses, startMotion, stills} from '../extension/wolf/motion.js';
 
-function simulate(mood, random = 0) {
+function simulate(random = 0) {
     let now = 0;
     const calls = [];
     const tasks = new Set();
@@ -19,7 +19,7 @@ function simulate(mood, random = 0) {
         closeEyes: closed => calls.push(['closed', closed]),
         reset: () => calls.push(['reset']),
     };
-    const stop = startMotion(mood, view, schedule, () => random);
+    const stop = startMotion(view, schedule, () => random);
     function advance(ms) {
         const until = now + ms;
         while (tasks.size) {
@@ -35,31 +35,31 @@ function simulate(mood, random = 0) {
     return {advance, stop, calls, tasks};
 }
 
-test('sleeping breathes, twitches and never blinks', () => {
-    const {advance, calls} = simulate('sleeping');
-    advance(60000);
-    assert.deepEqual(calls.slice(0, 4), [
-        ['scale', 1.018], ['scale', 1], ['left', -9], ['left', 0],
-    ]);
-    assert.ok(!calls.some(([name]) => name === 'closed'));
+test('the wolf breathes over half a 5.2 s cycle', () => {
+    const {advance, calls} = simulate();
+    advance(2600);
+    assert.deepEqual(calls.filter(([name]) => name === 'scale'), [['scale', 1.018], ['scale', 1]]);
 });
 
-test('alert opens eyes after 125 ms and can twitch either ear', () => {
-    const {advance, calls} = simulate('alert');
+test('eyes open again after 125 ms and either ear turns by 6 degrees', () => {
+    const {advance, calls} = simulate();
     advance(1800);
     assert.deepEqual(calls.at(-1), ['closed', true]);
     advance(125);
     assert.deepEqual(calls.at(-1), ['closed', false]);
-    const other = simulate('alert', 0.75);
-    other.advance(11750);
-    assert.deepEqual(other.calls.at(-1), ['right', 9]);
-    other.advance(105);
-    assert.deepEqual(other.calls.at(-1), ['right', 0]);
+    const left = simulate();
+    left.advance(5000);
+    assert.deepEqual(left.calls.at(-1), ['left', -6]);
+    const right = simulate(0.75);
+    right.advance(11750);
+    assert.deepEqual(right.calls.at(-1), ['right', 6]);
+    right.advance(105);
+    assert.deepEqual(right.calls.at(-1), ['right', 0]);
 });
 
 for (const at of [1800, 5000]) {
     test(`stop at ${at} ms cancels every timer and resets once`, () => {
-        const {stop, calls, tasks, advance} = simulate('alert');
+        const {stop, calls, tasks, advance} = simulate();
         advance(at);
         stop();
         stop();
@@ -70,26 +70,26 @@ for (const at of [1800, 5000]) {
     });
 }
 
-for (const [mood, ears] of Object.entries(poses)) {
-    test(`${mood} assembled artwork matches the aligned layers`, () => {
-        function art(suffix) {
-            const url = new URL(`../extension/wolf/mitoshi-${mood}${suffix}.svg`, import.meta.url);
-            const svg = readFileSync(url, 'utf8');
-            assert.match(svg, /viewBox="0 0 512 512"/);
-            assert.doesNotMatch(svg, /<(image|filter|text|script)\b/);
-            return svg.replace(/<\/?svg[^>]*>|\s+/g, '');
-        }
-        let layers = art('-base');
-        for (const [side, [x, y]] of Object.entries(ears)) {
-            const pivot = `<!--pivot${x}${y}-->`;
-            const ear = art('-ear-' + side);
-            assert.ok(ear.includes(pivot));
-            layers += ear.replace(pivot, '');
-        }
-        if (mood === 'alert') {
-            layers += art('-eyes-open');
-            assert.notEqual(art('-eyes-open'), art('-eyes-closed'));
-        }
-        assert.equal(art(''), layers);
-    });
+function png(name) {
+    const file = readFileSync(new URL(`../extension/wolf/${name}.png`, import.meta.url));
+    assert.equal(file.subarray(1, 4).toString(), 'PNG', name);
+    assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [512, 512], name);
+    // The extension ships the painted masters unchanged.
+    assert.ok(file.equals(readFileSync(new URL(`../assets/desktop/${name}.png`, import.meta.url))), name);
 }
+
+test('the pivots and ground line are those of the painted masters', () => {
+    const masters = JSON.parse(readFileSync(new URL('../assets/desktop/pivots.json', import.meta.url), 'utf8'));
+    assert.deepEqual(poses, masters.ears);
+    assert.equal(ground, masters.ground / masters.canvas[1]);
+});
+
+test('every pose has its pictures', () => {
+    for (const pose of Object.keys(poses)) {
+        for (const part of ['base', 'ear-left', 'ear-right', 'eyes-open', 'eyes-closed'])
+            png(`mitoshi-${pose}-${part}`);
+    }
+    fronts.forEach(pose => png(`mitoshi-${pose}-front`));
+    stills.forEach(pose => png(`mitoshi-${pose}`));
+    assert.deepEqual([...Object.keys(poses), ...stills].sort(), ['guard', 'howl', 'patrol', 'play', 'rest', 'watch']);
+});

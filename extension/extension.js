@@ -1,5 +1,7 @@
 /* global global */
 
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
@@ -8,25 +10,36 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {createMeters} from './monitor/meters.js';
+import {initialMood, nextMood} from './monitor/mood.js';
+import {Notices} from './ui/notices.js';
+import {StatusMenu} from './ui/status-menu.js';
 import {Wolf} from './wolf/wolf.js';
+
+const READING_SECONDS = 5;
+
+// The top-bar icon for each pose; the others use the plain one.
+const POSE_ICONS = {guard: 'mitoshi-guard', howl: 'mitoshi-howl', patrol: 'mitoshi-patrol'};
 
 export default class MitoshiCleanerExtension extends Extension {
     enable() {
+        const icon = name => new Gio.FileIcon({
+            file: Gio.File.new_for_path(GLib.build_filenamev([this.path, 'icons', `${name}-symbolic.svg`])),
+        });
+        this._icon = icon;
+
         this._wolf = new Wolf(this.path);
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name);
-        this._indicator.add_child(new St.Icon({
-            icon_name: 'face-smile-symbolic',
-            style_class: 'system-status-icon',
-        }));
+        this._panelIcon = new St.Icon({gicon: icon('mitoshi'), style_class: 'system-status-icon'});
+        this._indicator.add_child(this._panelIcon);
 
-        // Manual preview until the resource monitor can drive setMood().
+        this._status = new StatusMenu(this._indicator.menu, GLib.build_filenamev([this.path, 'engine', 'main.js']));
+        this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         const toggle = new PopupMenu.PopupSwitchMenuItem('Show Mitoshi', true);
         toggle.connect('toggled', (_item, visible) => {
             this._wolf.actor.visible = visible;
         });
         this._indicator.menu.addMenuItem(toggle);
-        this._indicator.menu.addAction('Preview sleeping', () => this._wolf.setMood('sleeping'));
-        this._indicator.menu.addAction('Preview alert', () => this._wolf.setMood('alert'));
         this._indicator.menu.addAction('Preferences', () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 
@@ -46,15 +59,44 @@ export default class MitoshiCleanerExtension extends Extension {
         Main.layoutManager.addChrome(this._wolf.actor, clickThrough);
         this._workAreaId = global.display.connect('workareas-changed', place);
         place();
+
+        this._meters = createMeters({disks: [...new Set([GLib.get_home_dir(), '/'])]});
+        this._mood = initialMood;
+        this._notices = new Notices({icon: icon('mitoshi-howl')});
+        this._read();
+        this._readingId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, READING_SECONDS, () => {
+            this._read();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _read() {
+        const reading = this._meters.read();
+        const previous = this._mood.pose;
+        this._mood = nextMood(this._mood, reading);
+        this._wolf.setPose(this._mood.pose);
+        this._panelIcon.gicon = this._icon(POSE_ICONS[this._mood.pose] ?? 'mitoshi');
+        this._status.update(reading, this._mood);
+        this._notices.consider(previous, this._mood, reading);
     }
 
     disable() {
+        if (this._readingId)
+            GLib.Source.remove(this._readingId);
+        this._readingId = 0;
         if (this._workAreaId)
             global.display.disconnect(this._workAreaId);
         this._workAreaId = 0;
+        this._notices?.destroy();
+        this._notices = null;
+        this._status?.destroy();
+        this._status = null;
         this._wolf?.destroy();
         this._wolf = null;
         this._indicator?.destroy();
         this._indicator = null;
+        this._meters = null;
+        this._icon = null;
+        this._panelIcon = null;
     }
 }

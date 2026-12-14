@@ -92,6 +92,25 @@ The artwork is in `assets/`.
 | `patrol` | Cleanup is running |
 | `play` | Cleanup is complete |
 
+`patrol` and `play` are set while the panel cleans (#14). The others come from readings taken every 5 seconds by the
+extension:
+
+| Pose | When |
+|---|---|
+| `howl` | The fullest disk (home or `/`) is 90% used, or less than 5% of memory is available |
+| `guard` | The fullest disk is 80% used, less than 15% of memory is available, or the processor has been more than 90% busy for 5 minutes |
+| `rest` | The processor has been less than 10% busy for 5 minutes, and nothing is high |
+| `watch` | Anything else |
+
+- A raised pose stays until readings have been lower for a minute, so the wolf does not flicker at a limit.
+- A busy processor alone never makes him howl.
+- Only starting to howl notifies, at most once a day. When it last did is kept in
+  `~/.local/state/mitoshi-cleaner/state.json`, so logging in again does not repeat it.
+- A reading that cannot be taken is shown as unknown and raises nothing.
+- The top-bar menu shows the readings and the programs using the most processor and memory. Processes of one program
+  count together. Programs are measured only while the menu is open, by the engine's `programs` command, because
+  reading every process takes longer than a frame. Nothing is ever closed.
+
 A failed check has no pose yet.
 
 ## Animation
@@ -118,9 +137,6 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 
 ## Proposed defaults, not yet confirmed
 
-- **Moods:** `guard` at 80% disk used, under 15% memory available, or CPU above 90% for 5 minutes. `howl` at 90% disk used. `rest` after 5 minutes with CPU under 10% and nothing high.
-- **Notifications:** only for `howl`, at most once a day.
-- **Processes:** the panel shows what uses CPU and memory, and does not close anything.
 - **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges.
 - **Settings file:** chosen folders and the ignore list live in `~/.config/mitoshi-cleaner/config.json`, so the command line works without the extension.
 - **Folder suggestions:** up to eight folders that hold Git checkouts. Home, Desktop, Documents and Downloads are never suggested whole.

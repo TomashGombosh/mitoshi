@@ -44,4 +44,4 @@ The 512 px painted canvases share centre x = 256 and ground y = 500. Use a 256 p
 
 ### Editable artwork
 
-Open each [desktop SVG](../assets/desktop/) in Inkscape with its linked PNGs beside it. The animation masters contain separate named layers and hidden pivot guides. Hide open eyes before enabling closed eyes. Other painted masters have editable clipping masks over the original raster paint. The [portrait](../assets/mitoshi-app.svg) follows the same pattern. The symbolic icons and [mark](../assets/mitoshi-mark.svg) are vector paths. The panel source is editable HTML, CSS and JavaScript. The existing extension’s vector demo remains separate until the pose integration in #12.
+Open each [desktop SVG](../assets/desktop/) in Inkscape with its linked PNGs beside it. The animation masters contain separate named layers and hidden pivot guides. Hide open eyes before enabling closed eyes. Other painted masters have editable clipping masks over the original raster paint. The [portrait](../assets/mitoshi-app.svg) follows the same pattern. The symbolic icons and [mark](../assets/mitoshi-mark.svg) are vector paths. The panel source is editable HTML, CSS and JavaScript.

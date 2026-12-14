@@ -3,15 +3,16 @@ import System from 'system';
 
 import {tests} from './harness.js';
 
-// `engine` needs only GJS; `ui` also needs a display.
-const suite = System.programArgs[0] ?? 'engine';
-const directory = Gio.File.new_for_uri(import.meta.url).get_parent().get_child(suite);
-const entries = directory.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
-
-let info;
-while ((info = entries.next_file(null)) !== null) {
-    if (info.get_name().endsWith('.test.js'))
-        await import(directory.get_child(info.get_name()).get_uri());
+// `engine` and `monitor` need only GJS; `ui` also needs a display.
+const suites = System.programArgs.length > 0 ? System.programArgs : ['engine', 'monitor'];
+for (const suite of suites) {
+    const directory = Gio.File.new_for_uri(import.meta.url).get_parent().get_child(suite);
+    const entries = directory.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+    let info;
+    while ((info = entries.next_file(null)) !== null) {
+        if (info.get_name().endsWith('.test.js'))
+            await import(directory.get_child(info.get_name()).get_uri());
+    }
 }
 
 let failures = 0;
