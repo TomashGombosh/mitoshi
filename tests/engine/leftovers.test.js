@@ -7,7 +7,7 @@ import {clean} from '../../extension/engine/app/clean.js';
 import {leftoverCleaner} from '../../extension/engine/cleaners/leftovers.js';
 import {worktreeCleaner} from '../../extension/engine/cleaners/worktrees.js';
 import {restoreHint} from '../../extension/engine/domain/leftover.js';
-import {withRepository, write} from '../fixture.js';
+import {noPullRequests, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
@@ -151,6 +151,16 @@ test('a parent swapped for a link after the scan stops the removal', () => withR
     assertEqual(exists(`${elsewhere}/android/build/app.apk`), true);
 }));
 
+test('a program started in the project after the scan stops the removal', () => withRepository(async repo => {
+    addProject(repo);
+    const cleaner = cleanerFor(repo);
+    const finding = scanByLabel(cleaner).byLabel['app: node_modules'];
+
+    await withProcess(['sleep', '60'], {cwd: repo.app}, () =>
+        assertEqual(cleaner.remove(finding), {removed: false, reason: 'in use'}));
+    assertEqual(exists(`${repo.app}/node_modules`), true);
+}));
+
 test('the ignore list protects a folder and whatever holds it', () => withRepository(repo => {
     addProject(repo);
     const ignore = [`${repo.app}/node_modules`, `${repo.app}/android/build/app.apk`];
@@ -193,7 +203,7 @@ test('a worktree and its own build folder can be ticked together', () => withRep
     const cleaners = [
         worktreeCleaner({
             loadConfig: () => ({projectFolders: [repo.projects], ignore: []}),
-            pullRequests: () => null,
+            pullRequests: noPullRequests,
             processPaths,
         }),
         cleanerFor(repo),

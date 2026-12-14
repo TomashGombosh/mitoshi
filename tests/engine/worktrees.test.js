@@ -3,13 +3,14 @@ import GLib from 'gi://GLib';
 
 import {processPaths} from '../../extension/engine/adapters/processes.js';
 import {worktreeCleaner} from '../../extension/engine/cleaners/worktrees.js';
-import {withRepository, write} from '../fixture.js';
+import {output} from '../../extension/engine/adapters/run.js';
+import {noPullRequests, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 function scanWorktrees({projects}, {ignore = [], pullRequests = null} = {}) {
     const report = worktreeCleaner({
         loadConfig: () => ({projectFolders: [projects], ignore}),
-        pullRequests: () => pullRequests,
+        pullRequests: repositories => repositories.map(() => pullRequests),
         processPaths,
     }).scan();
     const byName = Object.fromEntries(
@@ -153,9 +154,34 @@ test('a broken repository is reported and the others are still scanned', () => w
 test('no chosen folders is reported, not shown as nothing to clean', () => {
     const report = worktreeCleaner({
         loadConfig: () => ({projectFolders: [], ignore: []}),
-        pullRequests: () => null,
+        pullRequests: noPullRequests,
         processPaths: () => [],
     }).scan();
 
     assertEqual(report, {findings: [], errors: ['No project folders are chosen yet']});
 });
+
+test('GitHub is asked about every repository at once, and each answer is its own', () => withRepository(repo => {
+    const done = repo.addMergedWorktree('done');
+    const other = `${repo.projects}/other`;
+    output(['git', 'clone', '-q', `${repo.root}/origin.git`, other]);
+    const fix = `${repo.projects}/other-worktrees/fix`;
+    repo.git(other, 'worktree', 'add', '-q', '-b', 'fix', fix);
+    const answers = {
+        [repo.app]: [pullRequest({headRefName: 'done', state: 'OPEN', headRefOid: repo.git(done, 'rev-parse', 'HEAD')})],
+        [other]: [pullRequest({headRefName: 'fix', headRefOid: repo.git(fix, 'rev-parse', 'HEAD')})],
+    };
+    const asked = [];
+    const report = worktreeCleaner({
+        loadConfig: () => ({projectFolders: [repo.projects], ignore: []}),
+        pullRequests: repositories => {
+            asked.push([...repositories].sort());
+            return repositories.map(repository => answers[repository]);
+        },
+        processPaths,
+    }).scan();
+
+    assertEqual(asked, [[repo.app, other].sort()]);
+    assertEqual(Object.fromEntries(report.findings.map(finding => [finding.details.branch, finding.blockers])),
+        {done: ['not merged'], fix: []});
+}));

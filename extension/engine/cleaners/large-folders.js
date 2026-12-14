@@ -2,10 +2,11 @@ import {isFolder} from '../adapters/folders.js';
 import {findingId} from '../adapters/identity.js';
 import {folderSizes, readableBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
-import {largeFolders, outermost, withoutFolders} from '../domain/large-folders.js';
+import {largeFolders, outermost, withinLevels, withoutFolders} from '../domain/large-folders.js';
 import {isWithin} from '../domain/paths.js';
 
 const THRESHOLD_BYTES = 5 * 1024 ** 3;
+const SHOWN_LEVELS = 2;
 
 /**
  * Other large folders in the home folder. They are reported and never removed,
@@ -25,9 +26,12 @@ export function largeFolderCleaner({home, loadConfig, covered, thresholdBytes = 
             const {projectFolders, ignore} = loadConfig();
             const excluded = outermost([...covered, ...projectFolders, ...ignore]
                 .filter(path => path !== home && isWithin(path, [home]) && isFolder(path)));
-            const {folders, unreadable} = folderSizes(home, 2);
-            const apart = excluded.map(path => ({path, sizeBytes: readableBytes(path)}));
-            const shown = largeFolders(withoutFolders(folders, apart), home, thresholdBytes);
+            // A level deeper than is shown, so the one walk measures most excluded folders too.
+            const {folders, unreadable} = folderSizes(home, SHOWN_LEVELS + 1);
+            const measured = new Map(folders.map(({path, sizeBytes}) => [path, sizeBytes]));
+            const apart = excluded.map(path => ({path, sizeBytes: measured.get(path) ?? readableBytes(path)}));
+            const sizes = withinLevels(withoutFolders(folders, apart), home, SHOWN_LEVELS);
+            const shown = largeFolders(sizes, home, thresholdBytes);
             const findings = shown.map(({path, sizeBytes}) =>
                 createFinding({
                     id: findingId('folder', path),

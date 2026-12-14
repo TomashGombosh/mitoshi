@@ -86,11 +86,16 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 
 ```bash
 gjs -m extension/engine/main.js scan
+gjs -m extension/engine/main.js scan worktree
 gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 gjs -m extension/engine/main.js suggest
 ```
 
-`scan` only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
+`scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
+repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,
+`emulator`, `trash` or `folder`.
+
+For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
 squash merges. Without it, only branches that came in through a merge commit count as merged.
 

@@ -1,3 +1,4 @@
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {run} from '../../extension/engine/adapters/run.js';
@@ -9,13 +10,20 @@ const [main] = GLib.filename_from_uri(
 
 // The engine gets a home folder of its own and a stand-in Podman, so the test
 // never looks at, let alone cleans, the user's files.
-function runEngine(home, ...args) {
+function runEngineWith(home, {variables = {}, cwd} = {}, ...args) {
     fakePodman(`${home}/bin`);
-    const {status, stdout, stderr} = run(['env', `HOME=${home}`, `XDG_CONFIG_HOME=${home}/.config`,
-        `XDG_DATA_HOME=${home}/.local/share`, `PATH=${home}/bin:${GLib.getenv('PATH')}`,
-        'gjs', '-m', main, ...args]);
+    const {status, stdout, stderr} = run(['gjs', '-m', main, ...args], {cwd, env: {
+        HOME: home,
+        XDG_CONFIG_HOME: `${home}/.config`,
+        XDG_DATA_HOME: `${home}/.local/share`,
+        PATH: `${home}/bin:${GLib.getenv('PATH')}`,
+        ...variables,
+    }});
     return {succeeded: status === 0, stdout: stdout.trim(), stderr: stderr.trim()};
 }
+
+const runEngine = (home, ...args) => runEngineWith(home, {}, ...args);
+const ownId = () => String(new Gio.Credentials().get_unix_pid());
 
 const noFolders = ['worktrees', 'leftovers'].map(cleaner => ({cleaner, message: 'No project folders are chosen yet'}));
 
@@ -56,6 +64,40 @@ test('the engine suggests folders that hold checkouts', () => withFolder(home =>
     ]});
 }));
 
+test('one kind of item can be scanned alone', () => withFolder(home => {
+    write(`${home}/.npm/_cacache/content`, 'x');
+    write(`${home}/.local/share/Trash/files/old.txt`, 'x');
+    write(`${home}/.local/share/Trash/info/old.txt.trashinfo`, '[Trash Info]');
+
+    const report = JSON.parse(runEngine(home, 'scan', 'cache').stdout);
+
+    assertEqual([report.findings.map(finding => finding.label), report.errors], [['npm cache'], []]);
+}));
+
+test('programs started by Mitoshi never count as using a folder', () => withFolder(async home => {
+    write(`${home}/.npm/_cacache/content`, 'x');
+    const blockers = variables =>
+        JSON.parse(runEngineWith(home, {variables}, 'scan', 'cache').stdout).findings[0].blockers;
+    const test = ownId();
+
+    await withProcess(['sleep', '60'], {cwd: `${home}/.npm/_cacache`}, () => {
+        // This test starts the engine, as an engine scanning in parallel does.
+        assertEqual(blockers({MITOSHI_ENGINE_PID: test}), []);
+        assertEqual(blockers({}), ['in use']);
+        // Believed only from the engine's own parent.
+        assertEqual(blockers({MITOSHI_ENGINE_PID: '1'}), ['in use']);
+    });
+}));
+
+test('the engines of a parallel scan do not count each other as using a folder', () => withFolder(home => {
+    write(`${home}/.npm/_cacache/content`, 'x');
+
+    // The engine that starts the others works inside the cache for as long as they run.
+    const report = JSON.parse(runEngineWith(home, {cwd: `${home}/.npm/_cacache`}, 'scan').stdout);
+
+    assertEqual(report.findings.find(finding => finding.label === 'npm cache').blockers, []);
+}));
+
 test('the engine reports an id it does not know', () => withFolder(home => {
     const id = `worktree:${'0'.repeat(64)}`;
     const result = runEngine(home, 'clean', id);
@@ -66,10 +108,11 @@ test('the engine reports an id it does not know', () => withFolder(home => {
 }));
 
 test('the engine refuses unknown commands and path arguments', () => withFolder(home => {
-    for (const args of [[], ['erase'], ['scan', '/tmp'], ['clean'], ['clean', '/tmp'], ['clean', 'worktree:/tmp']]) {
+    for (const args of [[], ['erase'], ['scan', '/tmp'], ['scan', 'nothing'], ['scan', 'cache', 'trash'],
+        ['clean'], ['clean', '/tmp'], ['clean', 'worktree:/tmp']]) {
         const result = runEngine(home, ...args);
         assertEqual(result.succeeded, false);
         assertEqual(result.stdout, '');
-        assertEqual(result.stderr, 'Usage: gjs -m main.js scan | clean <id>... | suggest');
+        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind] | clean <id>... | suggest');
     }
 }));
