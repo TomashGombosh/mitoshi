@@ -1,13 +1,22 @@
-// The SVG viewBox is 512 square. Pivots are in canvas coordinates.
+// The painted canvases are 512 px square. Ear pivots are pixels from the top
+// left, as in assets/desktop/pivots.json.
 export const poses = {
-    sleeping: {left: [145.16, 267.6], right: [282.92, 267.6]},
-    alert: {left: [174, 140], right: [338, 140]},
+    watch: {left: [260, 73], right: [341, 73]},
+    guard: {left: [366, 78], right: [444, 77]},
+    rest: {left: [304, 180], right: [374, 155]},
 };
-export const ground = 464 / 512;
+// Poses drawn as one picture, without moving parts.
+export const stills = ['howl', 'patrol', 'play'];
+// Poses with a part painted in front of the ears and eyes.
+export const fronts = ['rest'];
+export const ground = 500 / 512;
+
+const EAR_DEGREES = 6;
+const HALF_BREATH_MS = 2600;
 
 // Schedule one shot at a time. The adapter owns the visual transitions.
 // schedule(ms, callback) returns a cancellation function.
-export function startMotion(mood, view, schedule, random = Math.random) {
+export function startMotion(view, schedule, random = Math.random) {
     const pending = new Set();
     let stopped = false;
 
@@ -22,11 +31,9 @@ export function startMotion(mood, view, schedule, random = Math.random) {
         pending.add(cancel);
     }
 
-    const sleeping = mood === 'sleeping';
-    const halfCycle = sleeping ? 2600 : 2050;
     function breathe(inhale) {
-        view.breathe(inhale ? 1.018 : 1, halfCycle);
-        after(halfCycle, () => breathe(!inhale));
+        view.breathe(inhale ? 1.018 : 1, HALF_BREATH_MS);
+        after(HALF_BREATH_MS, () => breathe(!inhale));
     }
 
     function blink() {
@@ -39,14 +46,13 @@ export function startMotion(mood, view, schedule, random = Math.random) {
 
     function twitch() {
         const side = random() < 0.5 ? 'left' : 'right';
-        view.turn(side, side === 'left' ? -9 : 9, 95);
+        view.turn(side, side === 'left' ? -EAR_DEGREES : EAR_DEGREES, 95);
         after(105, () => view.turn(side, 0, 190));
         after(15000 + random() * 23000, twitch);
     }
 
     breathe(true);
-    if (!sleeping)
-        after(1800 + random() * 3000, blink);
+    after(1800 + random() * 3000, blink);
     after(5000 + random() * 9000, twitch);
 
     return () => {

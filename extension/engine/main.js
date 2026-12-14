@@ -5,6 +5,7 @@ import {loadConfig} from './adapters/config.js';
 import {realPath} from './adapters/folders.js';
 import {pullRequests} from './adapters/github.js';
 import {podmanTool} from './adapters/podman.js';
+import {pageSize, snapshot} from './adapters/programs.js';
 import {inParallel} from './adapters/parallel.js';
 import {ENGINE_VARIABLE, engineProcess, openPaths, processCommands, processPaths}
     from './adapters/processes.js';
@@ -20,6 +21,7 @@ import {trashCleaner} from './cleaners/trash.js';
 import {volumeCleaner} from './cleaners/volumes.js';
 import {worktreeCleaner} from './cleaners/worktrees.js';
 import {parseArguments} from './cli.js';
+import {busiestPrograms} from './domain/programs.js';
 import {suggestFolders} from './domain/suggest.js';
 
 const now = () => GLib.DateTime.new_now_utc().to_unix();
@@ -72,10 +74,19 @@ const scanAll = () => scan(inParallel(cleaners, kind => ({
     env: {[ENGINE_VARIABLE]: String(engine)},
 })));
 
+/** The programs using the most processor over one second, and the most memory. */
+function programs() {
+    const page = pageSize();
+    const before = snapshot(page);
+    GLib.usleep(1000000);
+    return busiestPrograms(before, snapshot(page));
+}
+
 const commands = {
     scan: ({kind}) => kind ? scan(cleaners.filter(({prefix}) => prefix === kind)) : scanAll(),
     clean: ({ids}) => clean(cleaners, ids),
     suggest,
+    programs,
 };
 
 try {

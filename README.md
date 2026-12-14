@@ -2,7 +2,7 @@
 
 *Your silent guardian of memory.*
 
-Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension previews the wolf. Live monitoring and the cleanup panel are in development.
+Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension shows the wolf, whose pose follows the computer's processor, memory and disk. The cleanup panel is in development.
 
 [User guide](https://tomashgombosh.github.io/mitoshi/) · [Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
 
@@ -16,7 +16,7 @@ These 256 × 256 previews have [512 × 512 masters and editable layers](assets/d
 | **Howl · Critical alert** | **Patrol · Cleanup in progress** | **Play · Cleanup complete** |
 | ![Howling wolf](assets/desktop/04-howl.png) | ![Wolf stepping forward](assets/desktop/05-patrol.png) | ![Wolf in a play bow](assets/desktop/06-play.png) |
 
-The proposed default pose is Watch. Patrol doubles as the project emblem. A future version could change the gemstone from green to amber to red as memory pressure rises. The pose would also communicate the state without relying on color. All six current images use green gemstones.
+The default pose is Watch. Patrol doubles as the project emblem. A future version could change the gemstone from green to amber to red as memory pressure rises. The pose would also communicate the state without relying on color. All six current images use green gemstones.
 
 ## Ubuntu top bar
 
@@ -70,6 +70,17 @@ gnome-extensions enable mitoshi-cleaner@tomashgombosh.github.io
 
 The link runs whichever branch is checked out. After changing the extension's code, log out and back in again.
 
+## Watching the computer
+
+Every 5 seconds the extension reads the processor, memory and the fullest of the home and root disks:
+
+- **Guard** when a disk is 80% used, less than 15% of memory is available, or the processor has been more than 90% busy for 5 minutes.
+- **Howl** when a disk is 90% used or less than 5% of memory is available. Mitoshi then notifies you, at most once a day.
+- **Rest** after 5 quiet minutes, under 10% processor. **Watch** otherwise.
+
+The wolf stays raised until readings have been lower for a minute. The top-bar menu shows the readings and the programs
+using the most processor and memory. It never closes anything.
+
 ## Choosing folders
 
 Open **Preferences** from Mitoshi's top-bar menu. Add the folders that hold your projects, or pick a suggested one, and
@@ -89,9 +100,10 @@ gjs -m extension/engine/main.js scan
 gjs -m extension/engine/main.js scan worktree
 gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 gjs -m extension/engine/main.js suggest
+gjs -m extension/engine/main.js programs
 ```
 
-`scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
+`programs` lists the programs using the most processor over one second, and the most memory. `scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
 repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,
 `emulator`, `trash` or `folder`.
 

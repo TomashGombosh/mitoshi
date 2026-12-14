@@ -21,46 +21,64 @@ footer{margin-top:22px;color:#bfced8}
 </style>
 <main>
 <header><h1>Mitoshi <small>ミトシ</small></h1><small>256 × 256</small></header>
-<section><div id="wolf" role="img" aria-label="Sleeping wolf"></div></section>
-<nav><button id="sleeping" aria-pressed="true">Sleeping</button><button id="alert" aria-pressed="false">Alert</button><button id="pause" aria-pressed="false">Pause</button></nav>
+<section><div id="wolf" role="img" aria-label="watch wolf"></div></section>
+<nav id="poses"></nav>
+<nav><button id="pause" aria-pressed="false">Pause</button></nav>
 <footer><span id="status" role="status"></span><label><input type="checkbox" id="light"> Light wallpaper</label></footer>
 </main>
 <script type="module">
-import {ground, poses, startMotion} from '../extension/wolf/motion.js';
+import {fronts, ground, poses, startMotion, stills} from '../extension/wolf/motion.js';
 const byId = id => document.getElementById(id);
 const wolf = byId('wolf');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let mood = 'sleeping', paused = false, stop;
+const names = [...Object.keys(poses), ...stills];
+let pose = 'watch', paused = false, stop;
 wolf.style.transformOrigin = '50% ' + ground * 100 + '%';
+for (const name of names) {
+    const button = document.createElement('button');
+    button.id = name;
+    button.textContent = name[0].toUpperCase() + name.slice(1);
+    button.onclick = () => { pose = name; render(); };
+    byId('poses').append(button);
+}
 function render() {
     stop?.();
+    stop = null;
     wolf.replaceChildren();
-    wolf.setAttribute('aria-label', mood + ' wolf');
-    function layer(part) {
+    wolf.setAttribute('aria-label', pose + ' wolf');
+    function layer(file) {
         const img = new Image();
         img.alt = '';
-        img.src = '../extension/wolf/mitoshi-' + mood + '-' + part + '.svg';
+        img.src = '../extension/wolf/' + file + '.png';
         wolf.append(img);
         return img;
     }
-    layer('base');
-    const ears = {};
-    for (const [side, [x, y]] of Object.entries(poses[mood])) {
-        ears[side] = layer('ear-' + side);
-        ears[side].style.transformOrigin = x / 2 + 'px ' + y / 2 + 'px';
-    }
-    const open = mood === 'alert' && layer('eyes-open');
-    const closed = mood === 'alert' && layer('eyes-closed');
-    if (closed) closed.hidden = true;
-    for (const key of Object.keys(poses))
-        byId(key).setAttribute('aria-pressed', key === mood);
+    for (const name of names)
+        byId(name).setAttribute('aria-pressed', name === pose);
+    const moves = Object.hasOwn(poses, pose);
     byId('pause').textContent = paused ? 'Resume' : 'Pause';
     byId('pause').setAttribute('aria-pressed', paused);
-    byId('pause').disabled = reduced.matches;
+    byId('pause').disabled = reduced.matches || !moves;
+    if (!moves) {
+        layer('mitoshi-' + pose);
+        byId('status').textContent = 'Still picture';
+        return;
+    }
+    layer('mitoshi-' + pose + '-base');
+    const ears = {};
+    for (const [side, [x, y]] of Object.entries(poses[pose])) {
+        ears[side] = layer('mitoshi-' + pose + '-ear-' + side);
+        ears[side].style.transformOrigin = x / 2 + 'px ' + y / 2 + 'px';
+    }
+    const open = layer('mitoshi-' + pose + '-eyes-open');
+    const closed = layer('mitoshi-' + pose + '-eyes-closed');
+    closed.hidden = true;
+    if (fronts.includes(pose))
+        layer('mitoshi-' + pose + '-front');
     byId('status').textContent = reduced.matches ? 'Reduced motion' : paused ? 'Paused' :
-        mood === 'alert' ? 'Breathing · Blink · Ear twitch' : 'Breathing · Ear twitch';
+        'Breathing · Blink · Ear twitch';
     if (document.hidden || paused || reduced.matches) return;
-    stop = startMotion(mood, {
+    stop = startMotion({
         breathe(scale, ms) {
             wolf.style.transition = 'transform ' + ms + 'ms ease-in-out';
             wolf.style.transform = 'scaleY(' + scale + ')';
@@ -76,14 +94,16 @@ function render() {
         reset() {
             wolf.style.transition = 'none';
             wolf.style.transform = 'none';
+            for (const ear of Object.values(ears)) {
+                ear.style.transition = 'none';
+                ear.style.transform = 'none';
+            }
         },
     }, (ms, fn) => {
         const id = setTimeout(fn, ms);
         return () => clearTimeout(id);
     });
 }
-for (const key of Object.keys(poses))
-    byId(key).onclick = () => { mood = key; render(); };
 byId('pause').onclick = () => { paused = !paused; render(); };
 byId('light').onchange = event => document.querySelector('section').classList.toggle('light', event.target.checked);
 document.addEventListener('visibilitychange', render);

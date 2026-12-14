@@ -3,7 +3,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {ground, poses, startMotion} from './motion.js';
+import {fronts, ground, poses, startMotion, stills} from './motion.js';
+
+const CANVAS = 512;
 
 function schedule(ms, callback) {
     const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
@@ -30,21 +32,24 @@ export class Wolf {
             this._stop?.();
             this._stop = null;
         });
-        this.setMood('sleeping');
+        this.setPose('watch');
     }
 
-    setMood(mood) {
-        if (this.mood === mood)
+    /** @param {string} pose watch, rest, guard, howl, patrol or play */
+    setPose(pose) {
+        if (this.pose === pose)
             return;
-        if (!Object.hasOwn(poses, mood))
-            throw new Error(`Unsupported wolf mood: ${mood}`);
+        if (!Object.hasOwn(poses, pose) && !stills.includes(pose))
+            throw new Error(`Unsupported wolf pose: ${pose}`);
         this._stop?.();
         this._stop = null;
         this.actor.destroy_all_children();
-        this.mood = mood;
-        const layer = part => {
-            const path = GLib.build_filenamev([this._dir, 'wolf',
-                `mitoshi-${mood}-${part}.svg`]);
+        this.pose = pose;
+        this._ears = {};
+        this._open = this._closed = null;
+
+        const layer = name => {
+            const path = GLib.build_filenamev([this._dir, 'wolf', `${name}.png`]);
             const icon = new St.Icon({
                 gicon: new Gio.FileIcon({file: Gio.File.new_for_path(path)}),
                 icon_size: 256,
@@ -53,25 +58,29 @@ export class Wolf {
             return icon;
         };
 
-        layer('base');
-        this._ears = {};
-        for (const [side, [x, y]] of Object.entries(poses[mood])) {
-            const ear = layer(`ear-${side}`);
-            ear.set_pivot_point(x / 512, y / 512);
+        if (stills.includes(pose)) {
+            layer(`mitoshi-${pose}`);
+            this._sync();
+            return;
+        }
+        layer(`mitoshi-${pose}-base`);
+        for (const [side, [x, y]] of Object.entries(poses[pose])) {
+            const ear = layer(`mitoshi-${pose}-ear-${side}`);
+            ear.set_pivot_point(x / CANVAS, y / CANVAS);
             this._ears[side] = ear;
         }
-        this._open = this._closed = null;
-        if (mood === 'alert') {
-            this._open = layer('eyes-open');
-            this._closed = layer('eyes-closed');
-            this.closeEyes(false);
-        }
+        this._open = layer(`mitoshi-${pose}-eyes-open`);
+        this._closed = layer(`mitoshi-${pose}-eyes-closed`);
+        if (fronts.includes(pose))
+            layer(`mitoshi-${pose}-front`);
+        this.closeEyes(false);
         this._sync();
     }
 
     _sync() {
-        if (this.actor.mapped && this._settings.enable_animations)
-            this._stop ??= startMotion(this.mood, this, schedule);
+        const moves = Object.hasOwn(poses, this.pose);
+        if (moves && this.actor.mapped && this._settings.enable_animations)
+            this._stop ??= startMotion(this, schedule);
         else {
             this._stop?.();
             this._stop = null;
