@@ -2,7 +2,7 @@
 
 *Your silent guardian of memory.*
 
-Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees. The GNOME Shell extension previews the wolf. Live monitoring and the cleanup panel are in development.
+Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension previews the wolf. Live monitoring and the cleanup panel are in development.
 
 [User guide](https://tomashgombosh.github.io/mitoshi/) · [Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
 
@@ -71,7 +71,7 @@ gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
 squash merges. Without it, only branches that came in through a merge commit count as merged.
 
-**Review the ignored files first. The CLI does not ask for a second confirmation.** Pass the entire ID including the `worktree:` prefix.
+**Review the ignored files first. The CLI does not ask for a second confirmation.** Pass the entire ID including its prefix, such as `worktree:` for a linked checkout.
 
 `clean` removes only the ids you give it, checking each one again first. It uses `git worktree remove` without
 `--force`, so branches and stashes stay, but ignored files in the folder are deleted with it. An id stops working when
@@ -84,4 +84,4 @@ report says how to get each one back.
 
 ## Licence
 
-Code: [MIT](LICENSE). Artwork will be published under CC BY 4.0.
+Code: [MIT](LICENSE). Artwork: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and AI disclosure](docs/brand-guidelines.md#attribution).
