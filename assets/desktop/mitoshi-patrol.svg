@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+<defs><clipPath id="cut"><path d="M104 0H395L370 121L329 177L255 213L185 178L139 110Z"/></clipPath><clipPath id="outside"><path clip-rule="evenodd" d="M0 0H512V512H0Z M104 0H395L370 121L329 177L255 213L185 178L139 110Z"/></clipPath></defs>
+<g id="body" inkscape:label="body" inkscape:groupmode="layer"><g clip-path="url(#outside)"><image width="512" height="512" xlink:href="mitoshi-patrol.png"/></g></g>
+<g id="head" inkscape:label="head" inkscape:groupmode="layer"><g clip-path="url(#cut)"><image width="512" height="512" xlink:href="mitoshi-patrol.png"/></g></g>
+</svg>

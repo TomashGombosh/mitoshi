@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mitoshi · Design system</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<style>
+*{box-sizing:border-box}body{background:var(--ivory);color:var(--midnight);font:16px/1.55 var(--family);margin:0}main{width:min(94%,960px);margin:32px auto}a{color:var(--link);font-weight:bold}header,nav,.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}nav{justify-content:space-between}
+h1,h2{letter-spacing:-.04em;line-height:1.1}h1{font-size:clamp(38px,6vw,72px);margin:0}h2{margin:36px 0 12px}p{max-width:68ch}header{margin:32px 0;border-bottom:1px solid var(--gold);padding-bottom:30px}header img{width:min(34%,220px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+article{border-radius:var(--panel-radius);padding:22px;background:var(--bg);color:var(--inkText);font-size:var(--copy-size)}
+article div{background:var(--card);padding:var(--row-padding);border-radius:var(--card-radius);margin:10px 0}
+button{min-height:var(--button-height);padding:0 16px;border:0;border-radius:var(--button-radius);font:600 14px var(--family);color:var(--button-fg);background:var(--button-bg);cursor:pointer}
+button:hover{background:var(--button-hover)}button:active{background:var(--button-pressed)}button:disabled{background:var(--btn);color:var(--sub);cursor:default}button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+span{font-size:13px}i{display:block;width:100%;height:58px;border:1px solid #8886;border-radius:10px;margin-bottom:5px}#colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+figure{margin:0;text-align:center}figure img{display:block;margin:0 auto 8px}footer{margin:36px 0}code{overflow-wrap:anywhere}
+</style>
+<main>
+<nav><a href="../index.html">← User guide</a><a href="panel.html">Panel prototype →</a></nav>
+<header><img alt="Mitoshi patrol portrait" src="../assets/mitoshi-app.png"><div><h1>Mitoshi <span>ミトシ</span></h1><p>Your silent guardian of memory.</p><a href="../assets/mitoshi-mark.svg">Vector mark</a> · <a href="../assets/mitoshi-app.png">App icon</a></div></header>
+<h2>One wolf, three scales</h2>
+<div class="row"><figure><img src="../assets/mitoshi-mark.svg" width="64" alt="Emerald wolf">Mark</figure>
+<figure><img src="../assets/top-bar/mitoshi-symbolic.svg" width="16" alt="">Watch</figure>
+<figure><img src="../assets/top-bar/mitoshi-guard-symbolic.svg" width="16" alt="">Guard</figure>
+<figure><img src="../assets/top-bar/mitoshi-howl-symbolic.svg" width="16" alt="">Howl</figure>
+<figure><img src="../assets/top-bar/mitoshi-patrol-symbolic.svg" width="16" alt="">Patrol</figure>
+<figure><img src="../assets/desktop/mitoshi-rest.png" width="96" alt="">Panel</figure></div>
+<h2>Signature palette</h2><div id="colors"></div>
+<h2>Risk and selection</h2><p>Try the review buttons to see how selections work. Labels, icons and colours travel together across both themes.</p>
+<div class="grid"></div>
+<h2>Type and layout</h2><p>Ubuntu or Cantarell · 17 px headings · 14 px body · 13 px labels. Start at 420 px wide with 16 px padding. Space related controls by 8 px and separate sections by 24 px.</p>
+<h2>Voice</h2><p>Lead with the finding, state what could be lost and give the user a choice. For example, “This worktree contains an ignored .env file. Back it up before removing the checkout.”</p>
+<footer><a href="../assets/design-tokens.json">JSON tokens</a> · <a href="../assets/design-tokens.css">CSS variables</a> · <a href="https://github.com/TomashGombosh/mitoshi/blob/main/docs/design-system.md">Component specs</a> · <a href="https://github.com/TomashGombosh/mitoshi/blob/main/docs/brand-guidelines.md">Brand guide</a></footer>
+</main>
+<script>
+const style=getComputedStyle(document.documentElement);
+document.querySelector('#colors').innerHTML=['pine','midnight','ivory','mint','gold','crimson'].map(c=>{
+ const v=style.getPropertyValue('--'+c).trim();
+ return '<span><i style="background:'+v+'"></i>'+c.toUpperCase()+' · '+v+'</span>';
+}).join('');
+document.querySelector('.grid').innerHTML=['light','dark'].map(t=>`<article class="${t}"><b>${t.toUpperCase()} · Review cleanup</b>
+<div><b style="color:var(--safe)">✓ Safe</b><br>Regenerates automatically</div>
+<div><b style="color:var(--rebuild)">↻ Needs rebuilding</b><br>Requires a download or build</div>
+<div><b style="color:var(--permanent)">! Permanent</b><br>Off by default. Review ignored files.</div>
+<section class="row"><button onclick="location.href='panel.html'">Review</button><button disabled>In use</button></section></article>`).join('');
+</script></html>

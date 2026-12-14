@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+<defs><clipPath id="cut"><path d="M67 0H451L430 140L336 159L256 198L154 148L70 146Z"/></clipPath><clipPath id="outside"><path clip-rule="evenodd" d="M0 0H512V512H0Z M67 0H451L430 140L336 159L256 198L154 148L70 146Z"/></clipPath></defs>
+<g id="face" inkscape:label="face" inkscape:groupmode="layer"><g clip-path="url(#outside)"><image width="512" height="512" xlink:href="mitoshi-app.png"/></g></g>
+<g id="ears" inkscape:label="ears" inkscape:groupmode="layer"><g clip-path="url(#cut)"><image width="512" height="512" xlink:href="mitoshi-app.png"/></g></g>
+</svg>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mitoshi · Panel prototype</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#19202c;color:#f6f5ef;font:15px/1.42 Ubuntu,Cantarell,system-ui,sans-serif}
+main{width:min(940px,96%);margin:32px auto}header,nav,.row,footer{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+a{color:inherit}h1{letter-spacing:-1px;font-size:26px;margin:8px 0}h2,h3,p{margin:0}h2{font-size:17px}h3{font-size:15px}
+header small{color:#ffbd8a;font-weight:bold;letter-spacing:1.5px}nav{margin:20px 0 26px;justify-content:flex-start;gap:6px}
+button{border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;color:inherit;background:var(--btn,#303b4e);padding:8px 13px;border-radius:10px}
+button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}button:disabled{cursor:default;opacity:.46}
+[aria-current=true]{background:#ffc298;color:#342117}
+#pair{display:flex;justify-content:center;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.panel{width:min(var(--panel-width),100%);padding:var(--panel-padding);border-radius:var(--panel-radius);background:var(--bg);color:var(--inkText);box-shadow:0 12px 34px #0004;font-size:14px;overflow-wrap:anywhere}
+.bar{padding:0 3px 12px;border-bottom:1px solid var(--line);margin-bottom:14px}.bar b{font-size:16px}.bar small{letter-spacing:1px}
+.panel small,.panel p{color:var(--sub);font-size:13px}.panel p{margin-top:4px}
+.hero{display:flex;align-items:center;gap:16px;margin:6px 0 16px}.hero img{width:var(--wolf-size);height:var(--wolf-size);object-fit:contain}
+.box{background:var(--card);border-radius:var(--card-radius);margin:12px 0;overflow:hidden;border:1px solid var(--line)}
+.item{padding:var(--row-padding)}.item+.item{border-top:1px solid var(--line)}
+.primary,.danger{background:var(--button-bg);color:var(--button-fg);padding:11px 18px}.danger{background:var(--button-danger)}
+.track{height:7px;background:var(--line);border-radius:20px;overflow:hidden;margin-top:7px}.track i{display:block;height:100%;background:var(--accent);border-radius:20px}
+.safe{color:var(--safe)}.rebuild{color:var(--rebuild)}.permanent{color:var(--permanent)}
+.tag{font-size:12px;font-weight:700}.item .row+.row,.item p+.row{margin-top:9px}label{display:flex;gap:9px;align-items:center;font-weight:600;flex:1;min-width:0}input{accent-color:var(--focus);width:17px;height:17px;margin:0;flex-shrink:0}
+footer{margin-top:16px}footer strong{font-size:16px}.note{padding:10px 12px;background:var(--btn);border-radius:10px;margin-top:10px;font-size:13px}
+details{margin-top:28px}summary{cursor:pointer;font-weight:bold}.chip{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:6px;border-radius:50%;border:1px solid #fff6}
+table{border-collapse:collapse;width:100%;margin:10px 0}td,th{padding:8px 4px;text-align:left;border-bottom:1px solid #fff2}
+@media(max-width:480px){main{margin:15px auto}.panel{padding:13px}nav button{padding:6px 9px}.row{gap:7px}}
+
+.panel button{min-height:var(--button-height);border-radius:var(--button-radius)}
+.panel .primary:hover{background:var(--button-hover);filter:none}.panel .primary:active{background:var(--button-pressed)}
+.panel .danger:hover{background:var(--danger-hover);filter:none}.panel .danger:active{background:var(--danger-pressed)}
+.panel .item:first-child:last-child{overflow-wrap:anywhere}.panel{font:var(--copy-size)/1.45 var(--family)}
+.panel small,.panel p{font-size:var(--label-size)}.panel h2{font-size:var(--title-size)}
+.panel .row label{min-width:140px}nav button:focus-visible{outline-color:var(--sky)}
+</style>
+<main>
+<header><div><small>MITOSHI · DESIGN PREVIEW</small><h1>Cleanup panel</h1></div><a href="../index.html">User guide</a></header>
+<p>Both themes share your selections. This prototype uses sample data. It cannot scan, delete, install or send anything.</p>
+<nav aria-label="Preview screen"></nav>
+<div id="pair"></div>
+<details open><summary>Colour palette</summary><table><thead><tr><th>Role</th><th>Light</th><th>Dark</th></tr></thead><tbody></tbody></table></details>
+</main>
+<script>
+const screens=['Overview','Advice','Confirm','Cleaning','Result','Empty','Error','First run','Explain','Loading','AI error','AI off','Data preview','Helper','Notification'];
+const items=[
+ ['Thumbnail cache',320,'safe','Local image previews will be recreated.'],
+ ['atlas/node_modules',840,'rebuild','Run npm ci in atlas to restore dependencies.'],
+ ['Git worktree · old-ui',620,'permanent','Removes the checkout, including ignored .env and build/cache.db. Branch and stashes stay.'],
+ ['api/node_modules',460,'rebuild','Dependencies would need reinstalling.','In use by Node.js'],
+ ['Git worktree · billing',540,'permanent','Local edits would be lost.','Has unsaved changes'],
+ ['Videos',4200,'manual','Review large files yourself. Mitoshi never removes this folder.']
+];
+const labels={safe:'✓ Safe',rebuild:'↻ Needs rebuilding',permanent:'! Permanent',manual:'↗ Manual review'};
+const explanations=[
+ 'Thumbnails are small copies used by the file manager. The original images stay in place. Folders may open more slowly once.',
+ 'These installed dependencies take up 840 MB. A fresh installation will need the package registry and your lockfile.',
+ 'The branch survives, but ignored files can be unique. Back up .env before removing this checkout.',
+ 'A running Node.js process is using this folder. Stop it yourself before checking again.',
+ 'Git sees local edits. Commit or move them before reviewing this worktree again.',
+ 'This is a personal folder. Open it and decide which files you want to keep.'
+];
+let screen=0,selected=new Set([0,1]),folders=new Set([0]),explaining=1,added=false;
+const size=n=>n>=1000?Number((n/1000).toFixed(2))+' GB':n+' MB';
+const btn=(label,to,cls='',disabled=false)=>`<button class="${cls}" data-go="${to}" ${disabled?'disabled':''}>${label}</button>`;
+const box=html=>'<div class="box">'+html+'</div>';
+const row=(a,b)=>'<div class="row">'+a+b+'</div>';
+const entry=html=>'<div class="item">'+html+'</div>';
+const hero=(pose,title,copy)=>`<div class="hero"><img src="../assets/desktop/mitoshi-${pose}.png" alt=""><div><h2>${title}</h2><p>${copy}</p></div></div>`;
+const bar=(name,value,pct)=>entry(row('<b>'+name+'</b>',value)+`<div class="track"><i style="width:${pct}%"></i></div>`);
+const tag=k=>`<span class="tag ${k}">${labels[k]}</span>`;
+function item(i,confirm=false){
+ const [name,mb,risk,desc,lock]=items[i];
+ const check=confirm||risk==='manual'?'':`<input type="checkbox" data-item="${i}" ${selected.has(i)?'checked':''} ${lock?'disabled':''}>`;
+ const title=row('<label>'+check+name+'</label>','<b>'+size(mb)+'</b>');
+ const controls=confirm?'':btn('Explain','ex'+i)+(risk==='manual'?btn('Open folder','folder'):'');
+ return entry(title+'<p>'+desc+'</p>'+(lock?'<p><b>Locked · '+lock+'</b></p>':'')+row(tag(risk),controls));
+}
+function content(){
+ const list=[...selected].sort(),total=list.reduce((sum,i)=>sum+items[i][1],0);
+ const next=(label,to)=>'<footer>'+btn('Back',0)+btn(label,to,'primary')+'</footer>';
+ switch(screen){
+ case 0:return hero('guard','Disk space is running low','You have 36 GB left. Review 1.78 GB of cleanup options.')+
+ box(bar('CPU','24%',24)+bar('Memory','9.6 of 16 GB',60)+bar('Disk','220 of 256 GB',86))+
+ box(entry(row('<b>Top processes</b>','CPU · RAM'))+entry(row('Code','12% · 2.1 GB'))+entry(row('Firefox','7% · 1.6 GB')))+row('Checked just now',btn('Review advice',1,'primary'));
+ case 1:return '<h2>Review cleanup</h2><p>Permanent items start unchecked.</p>'+box(items.map((_,i)=>item(i)).join(''))+row('<strong>'+size(total)+' selected</strong>',btn('Submit',2,'primary',!list.length));
+ case 2:return '<h2>Confirm removal</h2><p>Only the items below will be removed.</p>'+box(list.map(i=>item(i,true)).join(''))+
+ (selected.has(2)?'<div class="note permanent"><b>Permanent removal</b><br>Ignored files cannot be recovered by Git.</div>':'')+
+ '<footer>'+btn('Back',1)+btn('Remove '+size(total),3,selected.has(2)?'danger':'primary',!list.length)+'</footer>';
+ case 3:return hero('patrol','Cleaning in progress','Rechecking each selection before removal.')+box(bar('Processing '+items[list[0]][0],'45%',45))+next('Preview result',4);
+ case 4:{
+ const skip=list.length>1?list.at(-1):null;
+ const freed=total-(skip===null?0:items[skip][1]);
+ return hero('play',size(freed)+' freed','Cleanup finished.')+box(list.map(i=>entry(row('<b>'+items[i][0]+'</b>',i===skip?'Skipped':size(items[i][1]))+(i===skip?'<p>Now in use. Nothing removed from this item.</p>':''))).join(''))+btn('Done',0,'primary')}
+ case 5:return hero('rest','Nothing to clean','Your selected projects are tidy. Check again after your next build.')+btn('Overview',0);
+ case 6:return hero('watch','Couldn’t check Projects','Permission denied for ~/Projects. No files were changed.')+next('Try again',1);
+ case 7:return hero('watch','Where do you work?','Choose the folders Mitoshi can scan. You can change these in Preferences.')+
+ box(['~/Projects','~/Code',...(added?['~/Development']:[])].map((f,i)=>entry(`<label><input type="checkbox" data-folder="${i}" ${folders.has(i)?'checked':''}>${f}</label>`)).join(''))+
+ row(btn('Add folder…','add','',added),btn('Check folders',0,'primary',!folders.size));
+ case 8:case 9:case 10:case 11:case 12:{
+ const answer=['<b>AI explanation</b><p>'+explanations[explaining]+'</p>',
+ 'Getting an explanation…','Couldn’t reach the provider. '+btn('Retry',9),
+ 'AI explanations are off. Set up a provider and key in Preferences. '+btn('Preview request',12),
+ '<b>What will be sent</b><p>Item · '+items[explaining][0].split('/').pop()+'<br>Size · '+size(items[explaining][1])+'</p><p>No username, home path or file contents. AI cannot select or remove files.</p>'+btn('Preview response',9)][screen-8];
+ return '<h2>Why is this here?</h2>'+box(item(explaining)+entry(answer))+row(btn('Back to advice',1),screen===9?btn('Show answer',8):btn('AI settings preview',11))}
+ case 13:return hero('watch','System helper needed','Personal cleanup is still available.')+box(entry(row('<b>Package cache</b>','680 MB')+tag('rebuild')+'<p>Downloaded package archives must be fetched again.</p>'))+
+ '<h3>Set up the optional helper</h3><p>When released, get the helper .deb from Mitoshi’s GitHub Releases and open it in App Center. Return here and check again. Each system cleanup asks for your password.</p>'+next('Check again',0);
+ case 14:return hero('howl','Disk almost full','Only 12 GB of 256 GB left. Review large folders and cleanup options.')+row('At most once a day',btn('Review advice',1,'primary'));
+ }
+}
+function draw(){
+ document.querySelector('nav').innerHTML=screens.map((n,i)=>btn(n,i).replace('<button','<button aria-current="'+(screen===i)+'"')).join('');
+ const html=content();
+ document.querySelector('#pair').innerHTML=['light','dark'].map(theme=>`<article aria-label="${theme} panel" class="panel ${theme}"><div class="bar row"><b>Mitoshi</b><small>${theme.toUpperCase()} · ${screens[screen]}</small>${screen?btn('Overview',0):''}</div>${html}</article>`).join('');
+}
+document.addEventListener('click',e=>{
+ const go=e.target.dataset.go;
+ if(go===undefined)return;
+ if(go==='folder'){e.target.textContent='Demo · ~/Videos';return}
+ if(go==='add'){added=true;folders.add(2)}
+ else if(go.startsWith('ex')){explaining=Number(go.slice(2));screen=12}
+ else {screen=Number(go);if([2,3,4].includes(screen)&&!selected.size)selected.add(0)}
+ draw();window.scrollTo(0,0);
+});
+document.addEventListener('change',e=>{
+ const d=e.target.dataset,el=e.target,theme=el.closest('article').classList[1];
+ const set=d.item!==undefined?selected:folders,i=Number(d.item??d.folder);
+ el.checked?set.add(i):set.delete(i);
+ draw();
+ document.querySelector('.'+theme+' [data-'+(set===folders?'folder':'item')+'="'+i+'"]').focus({preventScroll:true});
+});
+draw();
+const roles={bg:'Surface',card:'Card',inkText:'Text',accent:'Meter',safe:'✓ Safe',rebuild:'↻ Needs rebuilding',permanent:'! Permanent'};
+document.querySelector('tbody').innerHTML=Object.entries(roles).map(([key,name])=>'<tr><td>'+name+'</td>'+['light','dark'].map(theme=>{
+ const hex=getComputedStyle(document.querySelector('.'+theme)).getPropertyValue('--'+key).trim();
+ return '<td><span class="chip" style="background:'+hex+'"></span>'+hex+'</td>';
+}).join('')+'</tr>').join('');
+</script>
+</html>

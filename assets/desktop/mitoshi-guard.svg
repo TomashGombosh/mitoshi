@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+<g id="base" inkscape:label="base" inkscape:groupmode="layer"><image width="512" height="512" xlink:href="mitoshi-guard-base.png"/></g>
+<g id="ear-left" inkscape:label="ear-left" inkscape:groupmode="layer"><image width="512" height="512" xlink:href="mitoshi-guard-ear-left.png"/></g>
+<g id="ear-right" inkscape:label="ear-right" inkscape:groupmode="layer"><image width="512" height="512" xlink:href="mitoshi-guard-ear-right.png"/></g>
+<g id="eyes-open" inkscape:label="eyes-open" inkscape:groupmode="layer"><image width="512" height="512" xlink:href="mitoshi-guard-eyes-open.png"/></g>
+<g id="eyes-closed" inkscape:label="eyes-closed" inkscape:groupmode="layer" style="display:none"><image width="512" height="512" xlink:href="mitoshi-guard-eyes-closed.png"/></g>
+<g id="ear-pivots" inkscape:label="ear-pivots" inkscape:groupmode="layer" style="display:none"><circle cx="366" cy="78" r="4" fill="#00ffff" stroke="#111"/><circle cx="444" cy="77" r="4" fill="#00ffff" stroke="#111"/></g>
+</svg>

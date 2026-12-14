@@ -2,13 +2,13 @@
 
 *Your silent guardian of memory.*
 
-Mitoshi is a planned Ubuntu desktop widget for monitoring RAM and storage, helping with cleanup, and alerting you when resources run low. It is at an early stage: the repository holds the artwork, design notes and a project skeleton that does not clean anything yet.
+Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension previews the wolf. Live monitoring and the cleanup panel are in development.
 
-It is built as a GNOME Shell extension for developers on Ubuntu 24.04 and 26.04: see the [architecture](docs/architecture.md) and [design brief](docs/design-brief.md).
+[User guide](https://tomashgombosh.github.io/mitoshi/) · [Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
 
 ## Desktop companion
 
-Each transparent 256 × 256 PNG shows a different pose. The wolf's grey coat and ivory markings come from timber wolves. The crimson armor, gold trim, and emeralds draw on Blood Elf art from World of Warcraft.
+These 256 × 256 previews have [512 × 512 masters and editable layers](assets/desktop/). The wolf's grey coat and ivory markings come from timber wolves. The crimson armor, gold trim, and emeralds draw on Blood Elf art from World of Warcraft.
 
 | Watch · Normal operation | Guard · Rising memory pressure | Rest · Low usage |
 | :---: | :---: | :---: |
@@ -64,12 +64,14 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 
 ```bash
 gjs -m extension/engine/main.js scan
-gjs -m extension/engine/main.js clean <id from the scan>...
+gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 ```
 
 `scan` only reads. For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. With `gh` installed and signed in, merged pull requests are recognised, including
 squash merges. Without it, only branches that came in through a merge commit count as merged.
+
+**Review the ignored files first. The CLI does not ask for a second confirmation.** Pass the entire ID including its prefix, such as `worktree:` for a linked checkout.
 
 `clean` removes only the ids you give it, checking each one again first. It uses `git worktree remove` without
 `--force`, so branches and stashes stay, but ignored files in the folder are deleted with it. An id stops working when
@@ -82,4 +84,4 @@ report says how to get each one back.
 
 ## Licence
 
-Code: [MIT](LICENSE). Artwork will be published under CC BY 4.0.
+Code: [MIT](LICENSE). Artwork: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [credits and AI disclosure](docs/brand-guidelines.md#attribution).
