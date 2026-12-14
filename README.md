@@ -55,12 +55,20 @@ npm test
 npm run test:ui
 ```
 
-To try the extension, link it into GNOME, log out and back in, then enable it:
+To try the extension, link it into GNOME from the repository folder:
 
 ```bash
+mkdir -p ~/.local/share/gnome-shell/extensions
 ln -s "$PWD/extension" ~/.local/share/gnome-shell/extensions/mitoshi-cleaner@tomashgombosh.github.io
+```
+
+Log out and back in, because GNOME finds new extensions only when it starts. Then enable it:
+
+```bash
 gnome-extensions enable mitoshi-cleaner@tomashgombosh.github.io
 ```
+
+The link runs whichever branch is checked out. After changing the extension's code, log out and back in again.
 
 ## Choosing folders
 
