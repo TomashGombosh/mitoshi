@@ -9,8 +9,11 @@ const NPM_WRITERS = new Set(['ci', 'cit', 'i', 'install', 'install-test', 'insta
  * @param {string[]} argv
  */
 export function isNpmWriting(argv) {
-    // npm renames its process to a single "npm ci" string.
-    const words = argv.join(' ').split(' ');
+    // npm renames its process to a single "npm ci" string. Other arguments are
+    // taken whole: a shell whose script mentions "npm install" is not npm, and
+    // the npm it starts is counted on its own.
+    const [title = '', ...rest] = argv;
+    const words = [...title.split(' '), ...rest];
     const npm = words.findIndex(word => /(^|\/)npm(-cli\.js)?$/.test(word));
     if (npm === -1)
         return false;

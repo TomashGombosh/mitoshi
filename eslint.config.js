@@ -24,7 +24,7 @@ export default [
         languageOptions: {globals: globals.node},
     },
     {
-        files: ['extension/extension.js', 'extension/ui/**', 'extension/wolf/**', 'extension/monitor/**'],
+        files: ['extension/extension.js', 'extension/ui/**', 'extension/wolf/**', 'extension/monitor/**', 'extension/panel/**'],
         rules: restrict([{
             group: ['gi://Gtk*', 'gi://Gdk*', 'gi://Adw*'],
             message: 'The shell process must not load GTK libraries.',
@@ -38,7 +38,7 @@ export default [
         }]),
     },
     {
-        files: ['extension/engine/domain/**', 'extension/engine/app/**', 'extension/monitor/mood.js'],
+        files: ['extension/engine/domain/**', 'extension/engine/app/**', 'extension/monitor/mood.js', 'extension/panel/advice.js'],
         rules: restrict([{
             group: ['gi://*', 'resource://*', 'system'],
             message: 'Rules and use cases stay independent of the platform.',

@@ -1,0 +1,168 @@
+import {Advice, checkedText, Cleaning, outermost, overviewCopy, riskOf, selectable, sentence, toneOf} from '../../extension/panel/advice.js';
+import {assertEqual, test} from '../harness.js';
+
+const item = (id, kind, sizeBytes, blockers = []) => ({id, label: id, kind, sizeBytes, blockers, effect: 'x'});
+const size = bytes => `${bytes} B`;
+const calm = {pose: 'watch', reasons: []};
+
+function scanned(...lines) {
+    const advice = new Advice();
+    advice.start();
+    lines.forEach(line => advice.add({errors: [], ...line}));
+    advice.finish(1000);
+    return advice;
+}
+
+test('checks are listed in a fixed order, the largest item first, whatever order they finish in', () => {
+    const advice = scanned(
+        {check: 'Trash', findings: [item('trash:1', 'permanent', 5)]},
+        {check: 'caches', findings: [item('cache:small', 'rebuildable', 1), item('cache:big', 'rebuildable', 9)]},
+        {check: 'worktrees', findings: []});
+
+    assertEqual(advice.sections.map(({title, findings}) => [title, findings.map(finding => finding.id)]),
+        [['Caches', ['cache:big', 'cache:small']], ['Trash', ['trash:1']]]);
+});
+
+test('within a check, items that can be ticked come first', () => {
+    const advice = scanned({check: 'worktrees', findings: [
+        item('worktree:old', 'permanent', 90, ['not merged']), item('worktree:done', 'permanent', 10),
+        item('worktree:busy', 'permanent', 50, ['in use']), item('worktree:big', 'permanent', 20)]});
+
+    assertEqual(advice.findings.map(finding => finding.id),
+        ['worktree:big', 'worktree:done', 'worktree:old', 'worktree:busy']);
+});
+
+test('only items that can be made again are ticked for the user', () => {
+    const advice = scanned({check: 'caches', findings: [
+        item('cache:free', 'rebuildable', 4),
+        item('cache:busy', 'rebuildable', 3, ['in use']),
+        item('worktree:done', 'permanent', 2),
+        item('folder:videos', 'report', 9),
+    ]});
+
+    assertEqual(advice.selection.map(finding => finding.id), ['cache:free']);
+    assertEqual([advice.selectedBytes, advice.cleanableBytes], [4, 6]);
+});
+
+test('locked items and reports can never be ticked', () => {
+    const advice = scanned({check: 'caches', findings: [
+        item('cache:busy', 'rebuildable', 3, ['in use']), item('folder:videos', 'report', 9)]});
+
+    advice.findings.forEach(finding => advice.choose(finding, true));
+
+    assertEqual(advice.selection, []);
+    assertEqual(advice.findings.map(selectable), [false, false]);
+});
+
+test('ticks are kept across scans for the same items', () => {
+    const advice = scanned({check: 'caches', findings: [item('cache:a', 'rebuildable', 1), item('worktree:b', 'permanent', 2)]});
+    const byId = id => advice.findings.find(finding => finding.id === id);
+    advice.choose(byId('cache:a'), false);
+    advice.choose(byId('worktree:b'), true);
+
+    advice.start();
+    advice.add({check: 'caches', findings: [item('cache:a', 'rebuildable', 1), item('worktree:b', 'permanent', 2),
+        item('cache:new', 'rebuildable', 1)], errors: []});
+
+    assertEqual(advice.selection.map(finding => finding.id).sort(), ['cache:new', 'worktree:b']);
+});
+
+test('missing project folders get their own line, other problems are listed', () => {
+    const advice = scanned({check: 'worktrees', findings: [], errors: [
+        {cleaner: 'worktrees', message: 'No project folders are chosen yet'},
+        {cleaner: 'worktrees', message: 'one repository failed'}]});
+
+    assertEqual([advice.needsFolders, advice.problems.map(error => error.message), advice.empty],
+        [true, ['one repository failed'], false]);
+});
+
+test('nothing found is empty only when every check could look', () => {
+    assertEqual(scanned({check: 'caches', findings: []}).empty, true);
+    assertEqual(scanned({check: 'caches', findings: [], errors: [{cleaner: 'caches', message: 'unreadable'}]}).empty, false);
+    const failed = new Advice();
+    failed.start();
+    failed.finish(1000, 'gjs is missing');
+    assertEqual(failed.empty, false);
+});
+
+test('the overview says how fresh the advice is', () => {
+    const advice = new Advice();
+    assertEqual(checkedText(advice, 0), 'Not checked yet');
+    advice.start();
+    advice.add({check: 'caches', findings: [], errors: []});
+    assertEqual(checkedText(advice, 0), 'Checking… 1 of 8');
+    advice.finish(1000);
+    assertEqual([checkedText(advice, 1059), checkedText(advice, 1060), checkedText(advice, 1300)],
+        ['Checked just now', 'Checked a minute ago', 'Checked 5 minutes ago']);
+});
+
+test('the overview names what is high and how much can be cleaned', () => {
+    const advice = scanned({check: 'caches', findings: [item('cache:a', 'rebuildable', 300)]});
+    const copy = mood => overviewCopy({mood, advice, diskFree: '36 GB', size});
+
+    assertEqual(copy({pose: 'guard', reasons: ['disk', 'memory']}),
+        {title: 'Disk space is running low', sentence: 'You have 36 GB left. Review 300 B of cleanup options.'});
+    assertEqual(copy({pose: 'howl', reasons: ['memory']}),
+        {title: 'Memory almost full', sentence: 'Review 300 B of cleanup options.'});
+    assertEqual(copy({pose: 'rest', reasons: []}).title, 'All quiet');
+    assertEqual(overviewCopy({mood: calm, advice: scanned(), diskFree: null, size}).sentence,
+        'Nothing needs cleaning right now.');
+    const checking = new Advice();
+    checking.start();
+    assertEqual(overviewCopy({mood: calm, advice: checking, diskFree: null, size}).sentence,
+        'Looking for files you can clean…');
+    checking.finish(5, 'stopped');
+    assertEqual(overviewCopy({mood: calm, advice: checking, diskFree: null, size}).sentence,
+        'Mitoshi couldn’t look for files to clean.');
+});
+
+test('cleaning shows the item being removed and how far it has got', () => {
+    const cleaning = new Cleaning([item('a', 'rebuildable', 1), item('b', 'permanent', 2)]);
+    const steps = [];
+    for (const line of [{event: 'checking'}, {event: 'removing', label: 'A'}, {event: 'removed', label: 'A'},
+        {event: 'removing', label: 'B'}, {event: 'skipped', label: 'B'}]) {
+        assertEqual(cleaning.add(line), false);
+        steps.push([cleaning.status, cleaning.fraction]);
+    }
+
+    assertEqual(steps, [
+        ['Checking each item again before removing it', 0],
+        ['Removing A · 1 of 2', 0], ['Removing A · 2 of 2', 0.5], ['Removing B · 2 of 2', 0.5], ['Removing B · 2 of 2', 1],
+    ]);
+    assertEqual(cleaning.add({event: 'done', freedBytes: 1, removed: [], skipped: []}), true);
+});
+
+test('caches are safe, other rebuildable items need rebuilding', () => {
+    assertEqual([
+        riskOf(item('cache:a', 'rebuildable', 1), 'caches'),
+        riskOf(item('leftover:a', 'rebuildable', 1), 'leftovers'),
+        riskOf(item('worktree:a', 'permanent', 1), 'worktrees'),
+        riskOf(item('folder:a', 'report', 1), 'large folders'),
+    ], ['safe', 'rebuild', 'permanent', 'manual']);
+});
+
+test('a meter is coloured only when the wolf names it', () => {
+    assertEqual([
+        toneOf({pose: 'guard', reasons: ['disk']}, 'disk'),
+        toneOf({pose: 'howl', reasons: ['memory', 'disk']}, 'disk'),
+        toneOf({pose: 'howl', reasons: ['memory']}, 'cpu'),
+        toneOf({pose: 'rest', reasons: []}, 'memory'),
+    ], ['warning', 'critical', 'normal', 'normal']);
+});
+
+test('an item inside another ticked one is counted once', () => {
+    const at = (id, path, sizeBytes) => ({...item(id, 'rebuildable', sizeBytes), details: {path}});
+    const advice = scanned(
+        {check: 'worktrees', findings: [{...at('worktree:old', '/p/old', 5), kind: 'permanent'}]},
+        {check: 'leftovers', findings: [at('leftover:build', '/p/old/build', 2), at('leftover:other', '/p/older/build', 3)]});
+
+    assertEqual([advice.selectedBytes, advice.cleanableBytes], [5, 8]);
+    advice.choose(advice.findings.find(finding => finding.id === 'worktree:old'), true);
+    assertEqual([advice.selectedBytes, advice.cleanableBytes], [8, 8]);
+    assertEqual(outermost([at('a', '/p', 1), at('b', '/p', 1)]).length, 2);
+});
+
+test('reasons read as sentences', () => {
+    assertEqual([sentence('already removed'), sentence('In use.'), sentence(' gone '), sentence('')],
+        ['Already removed.', 'In use.', 'Gone.', '']);
+});
