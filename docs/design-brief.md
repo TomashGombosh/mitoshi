@@ -56,8 +56,25 @@ The moods must differ by pose, not only by colour.
 - Drawn on a 16 × 16 grid.
 - One flat colour, filled shapes only (convert strokes to outlines), no gradients. The system recolours them.
 
-**Animation (a later phase, don't animate yet)**
-- Keep the ears, eyes, head, body and tail on separate named layers, so they can move later.
+**Animation (first release)**
+
+The code does the moving, so please supply still parts, not animated files.
+
+| Animation | Moods | What we need from you |
+|---|---|---|
+| Breathing | `sleeping`, `alert` | Nothing extra: the code gently stretches the whole wolf up from the ground line |
+| Blinking | `alert` | Open and closed eyes as separate files |
+| Ear twitch | `sleeping`, `alert` | Each ear as a separate file, with a mark showing the point it turns around |
+
+For `sleeping` and `alert`, export these as well as the assembled image:
+
+- `mitoshi-<state>-base.svg`: the wolf without ears (and, for `alert`, without eyes)
+- `mitoshi-<state>-ear-left.svg` and `mitoshi-<state>-ear-right.svg`
+- `mitoshi-alert-eyes-open.svg` and `mitoshi-alert-eyes-closed.svg`
+
+Every part uses the same 512 × 512 canvas, so the parts line up when stacked. Draw the head complete behind the ears, so no gap appears when an ear moves.
+
+More animation may come later, so keep the head, body and tail on separate named layers too.
 
 ## Panel mockup
 

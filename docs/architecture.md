@@ -71,11 +71,20 @@ Other large folders are reported with an "Open folder" button. Mitoshi never del
 - Sent: categories, sizes, states, and folder, branch and process names. Never sent: paths, command lines, file contents. Home path and username are removed.
 - "Show what will be sent" is available before the first request.
 
+## Animation
+
+The first release has three: breathing (`sleeping`, `alert`), blinking (`alert`) and an ear twitch (`sleeping`, `alert`).
+
+- Driven from JavaScript with GNOME Shell's animation system. SVG files are still images; parts are stacked as separate actors.
+- Movement is occasional, to keep CPU use low.
+- Animation stops when animations are turned off in Ubuntu's settings or the wolf is hidden.
+- Every timer is removed when the extension is disabled.
+
 ## Build order (internal, one release)
 
 1. Engine that only scans.
 2. Cleaners that need no password, tested on throwaway folders and repositories.
-3. Wolf and panel.
+3. Wolf, its three animations and the panel.
 4. Root helper.
 5. AI.
 6. Testing on both Ubuntu versions, then submission.
