@@ -1,0 +1,141 @@
+#!/bin/sh
+# Mitoshi's root helper. It removes old snap versions, system logs older than
+# two weeks, and downloaded package files. It runs through pkexec, which asks
+# for an administrator's password every time.
+#
+# It accepts only action names, and finds its own targets: nothing else from
+# the caller is used, not even its environment.
+#
+#   mitoshi-cleaner-helper snaps|logs|packages...
+#
+# For each action, in the order given, it prints one line of JSON:
+#
+#   {"action":"logs","done":true}
+#   {"action":"snaps","done":false,"reason":"snap could not remove every old version"}
+#
+# Exit status: 0 when every action was done, 1 when one was not, 2 for wrong
+# arguments, 3 when not run as root.
+
+# How much of the system journal to keep.
+KEEP_LOGS=2weeks
+
+usage() {
+    echo 'Usage: mitoshi-cleaner-helper snaps|logs|packages...' >&2
+    exit 2
+}
+
+# Reasons are fixed text from this file, so they need no escaping.
+report() {
+    if [ "$2" = done ]; then
+        printf '{"action":"%s","done":true}\n' "$1"
+    else
+        printf '{"action":"%s","done":false,"reason":"%s"}\n' "$1" "$2"
+        failed=1
+    fi
+}
+
+# The versions snap keeps so that it can go back to them.
+remove_snaps() {
+    if ! command -v snap >/dev/null 2>&1; then
+        report snaps 'snap is not installed'
+        return
+    fi
+    if ! versions=$(snap list --all 2>/dev/null); then
+        report snaps 'snap could not list the installed versions'
+        return
+    fi
+    # Name and revision of each version whose notes say it is disabled.
+    old=$(printf '%s\n' "$versions" | awk 'NR > 1 && $NF ~ /(^|,)disabled(,|$)/ { print $1, $3 }')
+    left=0
+    while read -r name revision; do
+        [ -n "$name" ] || continue
+        # Only names and revisions as snap prints them: never an option.
+        case $name in
+            -* | *[!a-z0-9_-]*) left=1; continue ;;
+        esac
+        case ${revision#x} in
+            '' | *[!0-9]*) left=1; continue ;;
+        esac
+        snap remove "$name" --revision="$revision" </dev/null >/dev/null 2>&1 || left=1
+    done <<EOF
+$old
+EOF
+    if [ "$left" -eq 0 ]; then
+        report snaps done
+    else
+        report snaps 'snap could not remove every old version'
+    fi
+}
+
+# Archived journal files whose newest entry is older than KEEP_LOGS. The file
+# being written stays.
+vacuum_logs() {
+    if ! command -v journalctl >/dev/null 2>&1; then
+        report logs 'journalctl is not installed'
+    elif journalctl --vacuum-time="$KEEP_LOGS" >/dev/null 2>&1; then
+        report logs done
+    else
+        report logs 'journalctl could not delete the old entries'
+    fi
+}
+
+# Package files apt downloaded. It downloads them again when it needs them.
+clean_packages() {
+    if ! command -v apt-get >/dev/null 2>&1; then
+        report packages 'apt-get is not installed'
+    elif apt-get clean >/dev/null 2>&1; then
+        report packages done
+    else
+        report packages 'apt-get could not empty its cache, maybe because packages are being installed'
+    fi
+}
+
+# Exits with status 2 unless every argument is an action, named once.
+check_arguments() {
+    [ $# -gt 0 ] || usage
+    seen=' '
+    for action in "$@"; do
+        case $action in
+            snaps | logs | packages) ;;
+            *) usage ;;
+        esac
+        case $seen in
+            *" $action "*) usage ;;
+        esac
+        seen="$seen$action "
+    done
+}
+
+# Does each action in the order given. Fails when one was not done.
+run_actions() {
+    failed=0
+    for action in "$@"; do
+        case $action in
+            snaps) remove_snaps ;;
+            logs) vacuum_logs ;;
+            packages) clean_packages ;;
+        esac
+    done
+    return "$failed"
+}
+
+main() {
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    LC_ALL=C
+    export PATH LC_ALL
+    umask 022
+    cd / || exit 1
+
+    check_arguments "$@"
+    if [ "$(id -u)" != 0 ]; then
+        echo 'mitoshi-cleaner-helper must run as root, through pkexec' >&2
+        exit 3
+    fi
+    run_actions "$@" || exit 1
+    exit 0
+}
+
+# Run under its own name; tests read its functions without running it.
+case ${0##*/} in
+    mitoshi-cleaner-helper) main "$@" ;;
+esac

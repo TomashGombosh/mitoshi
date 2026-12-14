@@ -9,6 +9,7 @@ export const CHECKS = [
     ['Podman volumes', 'Podman volumes'],
     ['emulators', 'Android emulators'],
     ['Trash', 'Trash'],
+    ['system files', 'System files'],
     ['large folders', 'Large folders'],
 ];
 
@@ -28,8 +29,14 @@ export function riskOf(finding, check) {
         return 'manual';
     if (finding.kind === Kind.PERMANENT)
         return 'permanent';
-    return check === 'caches' ? 'safe' : 'rebuild';
+    return check === 'caches' || finding.details?.cache === true ? 'safe' : 'rebuild';
 }
+
+/** Where to get the helper, if items of these need it installed first. */
+export const setupOf = findings => findings.find(finding => finding.details?.setup)?.details.setup ?? null;
+
+/** Whether removing these asks for the user's password. */
+export const asksPassword = findings => findings.some(finding => finding.details?.needsPassword === true);
 
 /** How a meter is coloured: the wolf's mood names what is high. */
 export function toneOf(mood, reason) {
@@ -301,6 +308,7 @@ export function overviewCopy({mood, advice, diskFree, size}) {
 export class Cleaning {
     constructor(selection) {
         this.total = selection.length;
+        this.asksPassword = asksPassword(selection);
         this.current = null;
         this.finished = 0;
         this.result = null;

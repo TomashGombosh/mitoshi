@@ -8,7 +8,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {busiestPrograms} from '../monitor/programs.js';
 import {Kind} from '../engine/domain/finding.js';
-import {checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, toneOf} from '../panel/advice.js';
+import {asksPassword, checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, setupOf, toneOf}
+    from '../panel/advice.js';
 import {engineLines} from '../panel/engine.js';
 import {wallClock as now} from '../panel/scanner.js';
 import {button, column, portrait, row, text, track} from './widgets.js';
@@ -354,6 +355,9 @@ export class Panel {
             }));
             for (const finding of findings)
                 list.add_child(this._adviceRow(finding, check));
+            const setup = setupOf(findings);
+            if (setup)
+                list.add_child(this._setupNote(setup));
         }
         for (const {cleaner, message} of advice.problems)
             list.add_child(text(`Couldn’t fully check ${cleaner}: ${message}`, 'mitoshi-problem'));
@@ -402,6 +406,8 @@ export class Panel {
             item.add_child(text(`Locked · ${finding.blockers.join(', ')}`, 'mitoshi-locked'));
         if (finding.details?.untouched)
             item.add_child(text('No commit or change for 30 days or more', 'mitoshi-muted'));
+        if (finding.details?.needsPassword && finding.blockers.length === 0)
+            item.add_child(text('Asks for your password', 'mitoshi-muted'));
 
         const risk = riskOf(finding, check);
         const bottom = row();
@@ -413,12 +419,29 @@ export class Panel {
         return item;
     }
 
+    // How to get the helper that system files need, as the design shows it.
+    _setupNote(url) {
+        const note = column({style_class: 'mitoshi-note'});
+        note.add_child(text('Set up the optional helper', 'mitoshi-name'));
+        note.add_child(text('Get the helper’s .deb from Mitoshi’s GitHub Releases and open it in App Center. ' +
+            'Then check again. Each system cleanup asks for your password.', 'mitoshi-copy'));
+        const actions = row();
+        actions.add_child(new St.Widget({x_expand: true}));
+        actions.add_child(button('Get the helper', () => this._openUri(url)));
+        note.add_child(actions);
+        return note;
+    }
+
     _openFolder(path) {
+        this._openUri(GLib.filename_to_uri(path, null));
+    }
+
+    _openUri(uri) {
         this._menu.close();
         try {
-            Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(path, null), null);
+            Gio.AppInfo.launch_default_for_uri(uri, null);
         } catch (error) {
-            logError(error, 'Mitoshi could not open the folder');
+            logError(error, `Mitoshi could not open ${uri}`);
         }
     }
 
@@ -450,6 +473,8 @@ export class Panel {
             note.add_child(text('Items marked permanent cannot be brought back, by Git or by Mitoshi.', 'mitoshi-copy'));
             box.add_child(note);
         }
+        if (asksPassword(selection))
+            box.add_child(text('System files need an administrator’s password. It is asked for once.', 'mitoshi-copy'));
         const footer = row({style_class: 'mitoshi-footer'});
         footer.add_child(button('Back', () => this._show('advice')));
         footer.add_child(new St.Widget({x_expand: true}));
@@ -488,7 +513,9 @@ export class Panel {
     }
 
     _cleaningScreen(box) {
-        this._heading(box, 'Cleaning', 'Each item is checked again just before it is removed.', 'patrol');
+        this._heading(box, 'Cleaning', this._cleaning?.asksPassword
+            ? 'Each item is checked again just before it is removed. Give your password when asked.'
+            : 'Each item is checked again just before it is removed.', 'patrol');
         const card = column({style_class: 'mitoshi-card'});
         this._status = text('', 'mitoshi-copy');
         this._bar = track(0);

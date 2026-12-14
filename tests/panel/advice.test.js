@@ -1,4 +1,5 @@
-import {Advice, checkedText, Cleaning, outermost, overviewCopy, readSnapshot, riskOf, selectable, sentence, toneOf}
+import {Advice, asksPassword, checkedText, Cleaning, outermost, overviewCopy, readSnapshot, riskOf, selectable, sentence,
+    setupOf, toneOf}
     from '../../extension/panel/advice.js';
 import {assertEqual, assertFails, test} from '../harness.js';
 
@@ -91,7 +92,7 @@ test('the overview says how fresh the advice is', () => {
     assertEqual(checkedText(advice, 0), 'Not checked yet');
     advice.start();
     advice.add({check: 'caches', findings: [], errors: []});
-    assertEqual(checkedText(advice, 0), 'Checking… 1 of 8');
+    assertEqual(checkedText(advice, 0), 'Checking… 1 of 9');
     advice.finish(1000);
     assertEqual([checkedText(advice, 1059), checkedText(advice, 1060), checkedText(advice, 1300)],
         ['Checked just now', 'Checked a minute ago', 'Checked 5 minutes ago']);
@@ -110,7 +111,7 @@ test('a new scan shows the last one until each check reports again', () => {
     const ids = () => advice.findings.map(finding => finding.id);
 
     advice.start();
-    assertEqual([ids(), advice.cleanableBytes, checkedText(advice, 1000)], [['cache:a', 'trash:1'], 6, 'Checking… 0 of 8']);
+    assertEqual([ids(), advice.cleanableBytes, checkedText(advice, 1000)], [['cache:a', 'trash:1'], 6, 'Checking… 0 of 9']);
     advice.add({check: 'caches', findings: [item('cache:b', 'rebuildable', 1)], errors: []});
     assertEqual(ids(), ['cache:b', 'trash:1']);
 
@@ -214,7 +215,21 @@ test('caches are safe, other rebuildable items need rebuilding', () => {
         riskOf(item('leftover:a', 'rebuildable', 1), 'leftovers'),
         riskOf(item('worktree:a', 'permanent', 1), 'worktrees'),
         riskOf(item('folder:a', 'report', 1), 'large folders'),
-    ], ['safe', 'rebuild', 'permanent', 'manual']);
+        riskOf({...item('system:a', 'rebuildable', 1), details: {cache: true}}, 'system files'),
+        riskOf({...item('system:b', 'permanent', 1), details: {cache: true}}, 'system files'),
+    ], ['safe', 'rebuild', 'permanent', 'manual', 'safe', 'permanent']);
+});
+
+test('system files say where to get the helper, and that they ask for a password', () => {
+    const url = 'https://github.com/TomashGombosh/mitoshi/releases/latest';
+    const locked = {...item('system:a', 'rebuildable', 1, ['the Mitoshi helper is not installed']),
+        details: {needsPassword: true, setup: url}};
+    const ready = {...item('system:b', 'permanent', 2), details: {needsPassword: true}};
+    const cache = item('cache:a', 'rebuildable', 3);
+
+    assertEqual([setupOf([cache, locked]), setupOf([cache, ready]), setupOf([])], [url, null, null]);
+    assertEqual([asksPassword([cache, ready]), asksPassword([cache]), asksPassword([])], [true, false, false]);
+    assertEqual([new Cleaning([cache, ready]).asksPassword, new Cleaning([cache]).asksPassword], [true, false]);
 });
 
 test('a meter is coloured only when the wolf names it', () => {

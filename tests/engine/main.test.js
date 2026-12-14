@@ -8,11 +8,14 @@ import {assertEqual, test} from '../harness.js';
 const [main] = GLib.filename_from_uri(
     GLib.uri_resolve_relative(import.meta.url, '../../extension/engine/main.js', GLib.UriFlags.NONE));
 
-// The engine gets a home folder of its own and a stand-in Podman, so the test
-// never looks at, let alone cleans, the user's files.
+// The engine gets a home folder of its own, an empty system and a stand-in
+// Podman and snap, so the test never looks at, let alone cleans, the user's files.
 function runEngineWith(home, {variables = {}, cwd} = {}, ...args) {
     fakePodman(`${home}/bin`);
+    write(`${home}/bin/snap`, '#!/bin/sh\necho "Name  Version  Rev  Tracking  Publisher  Notes"\n');
+    run(['chmod', '755', `${home}/bin/snap`]);
     const {status, stdout, stderr} = run(['gjs', '-m', main, ...args], {cwd, env: {
+        MITOSHI_SYSTEM_ROOT: `${home}/system`,
         HOME: home,
         XDG_CONFIG_HOME: `${home}/.config`,
         XDG_DATA_HOME: `${home}/.local/share`,
@@ -82,7 +85,7 @@ test('a scan can print each check as it finishes', () => withFolder(home => {
     const checks = lines(runEngine(home, 'scan', '--each').stdout);
 
     assertEqual(checks.map(check => check.check).sort(), ['Podman images', 'Podman volumes', 'Trash', 'caches',
-        'emulators', 'large folders', 'leftovers', 'worktrees']);
+        'emulators', 'large folders', 'leftovers', 'system files', 'worktrees']);
     const caches = checks.find(check => check.check === 'caches');
     assertEqual([caches.findings.map(finding => finding.label), caches.errors], [['npm cache'], []]);
     assertEqual(checks.find(check => check.check === 'worktrees').errors,

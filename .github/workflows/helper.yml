@@ -1,0 +1,97 @@
+name: Helper package
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build and install the helper (Ubuntu ${{ matrix.ubuntu }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['24.04', '26.04']
+    # A throwaway system: the helper really runs as root here, as it does
+    # through pkexec on a user's computer.
+    container: ubuntu:${{ matrix.ubuntu }}
+    steps:
+      - name: Install GJS and an XML checker
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates gjs libxml2-utils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package
+        run: helper/build-deb.sh 0~ci dist
+      - name: Check the permission file
+        run: xmllint --noout helper/io.github.tomashgombosh.mitoshi-cleaner.helper.policy
+      - name: Install it
+        run: apt-get install --yes ./dist/mitoshi-cleaner-helper_0~ci_all.deb
+      - name: The helper and its permission belong to root
+        run: |
+          test "$(stat -c '%U:%G %a' /usr/libexec/mitoshi-cleaner-helper)" = 'root:root 755'
+          test "$(stat -c '%U:%G %a' /usr/share/polkit-1/actions/io.github.tomashgombosh.mitoshi-cleaner.helper.policy)" = 'root:root 644'
+      - name: The engine finds the helper and a downloaded package
+        run: |
+          head -c 4096 /dev/zero > /var/cache/apt/archives/stand-in_1.0_all.deb
+          gjs -m extension/engine/main.js scan system | tee scan.json
+          grep -q '"label":"Downloaded package files (1)"' scan.json
+          grep -q '"blockers":\[\]' scan.json
+      - name: The helper refuses anything but action names
+        run: |
+          status=0
+          /usr/libexec/mitoshi-cleaner-helper packages --force || status=$?
+          test "$status" -eq 2
+      - name: The helper cleans with its own programs, whatever the caller's PATH
+        run: |
+          mkdir -p /tmp/stand-ins
+          printf '#!/bin/sh\ntouch /tmp/stand-ins/used\n' > /tmp/stand-ins/apt-get
+          chmod 755 /tmp/stand-ins/apt-get
+          PATH="/tmp/stand-ins:$PATH" /usr/libexec/mitoshi-cleaner-helper packages | tee helper.out
+          test "$(cat helper.out)" = '{"action":"packages","done":true}'
+          test ! -e /tmp/stand-ins/used
+          test ! -e /var/cache/apt/archives/stand-in_1.0_all.deb
+      - name: Snaps and logs say what they could do
+        run: |
+          /usr/libexec/mitoshi-cleaner-helper snaps logs | tee helper.out || true
+          grep -qx '{"action":"snaps","done":false,"reason":"snap is not installed"}' helper.out
+          grep -q '^{"action":"logs","done":' helper.out
+      - name: Removing the package removes the helper
+        run: |
+          apt-get remove --yes mitoshi-cleaner-helper
+          test ! -e /usr/libexec/mitoshi-cleaner-helper
+          head -c 4096 /dev/zero > /var/cache/apt/archives/stand-in_1.0_all.deb
+          gjs -m extension/engine/main.js scan system | grep -q 'the Mitoshi helper is not installed'
+
+  release:
+    name: Attach the helper to the release
+    needs: package
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and upload the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          package=$(helper/build-deb.sh "${TAG#v}" dist)
+          gh release upload "$TAG" "$package" --clobber --repo "$GITHUB_REPOSITORY"
