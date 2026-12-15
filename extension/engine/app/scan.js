@@ -5,12 +5,12 @@
  *
  * @param {Array<{name: string,
  *     scan: () => {findings: object[], errors: string[]}}>} cleaners
+ * @param {Set<string>} [seen] IDs already reported during this cleanup
  */
-export async function scan(cleaners) {
+export async function scan(cleaners, seen = new Set()) {
     const results = await Promise.allSettled(cleaners.map(async cleaner => cleaner.scan()));
     const findings = [];
     const errors = [];
-    const ids = new Set();
 
     results.forEach((result, index) => {
         const {name} = cleaners[index];
@@ -20,13 +20,17 @@ export async function scan(cleaners) {
         }
         errors.push(...result.value.errors.map(message => ({cleaner: name, message})));
         for (const finding of result.value.findings) {
-            // Cleaning selects by id, so a duplicate could remove the wrong item.
-            if (ids.has(finding.id))
-                throw new Error(`Duplicate finding id: ${finding.id}`);
-            ids.add(finding.id);
+            registerFinding(seen, finding.id);
             findings.push(finding);
         }
     });
 
     return {findings, errors};
+}
+
+/** Each ID must identify exactly one finding before cleanup can use it. */
+export function registerFinding(seen, id) {
+    if (seen.has(id))
+        throw new Error(`Duplicate finding id: ${id}`);
+    seen.add(id);
 }

@@ -12,7 +12,7 @@ import {ENGINE_VARIABLE, engineProcess, openPaths, processCommands, processPaths
 import {findRepositories} from './adapters/repositories.js';
 import {systemTool} from './adapters/system.js';
 import {clean} from './app/clean.js';
-import {scan} from './app/scan.js';
+import {registerFinding, scan} from './app/scan.js';
 import {
     cacheCleaner, emulatorCleaner, imageCleaner,
     largeFolderCleaner, leftoverCleaner, systemCleaner,
@@ -82,12 +82,8 @@ const line = value => print(JSON.stringify(value));
 function scanEachLine() {
     const ids = new Set();
     scanEach(cleaners, engineFor, (name, {findings, errors}) => {
-        for (const {id} of findings) {
-            // Cleaning selects by id, so a duplicate could remove the wrong item.
-            if (ids.has(id))
-                throw new Error(`Duplicate finding id: ${id}`);
-            ids.add(id);
-        }
+        for (const {id} of findings)
+            registerFinding(ids, id);
         line({check: name, findings, errors: errors.map(message => ({cleaner: name, message}))});
     });
     return null;
