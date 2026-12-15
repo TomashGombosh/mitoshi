@@ -1,20 +1,3 @@
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-function read(path) {
-    const [, contents] = GLib.file_get_contents(path);
-    return new TextDecoder().decode(contents);
-}
-
-// A reading that cannot be taken is unknown, never zero.
-function attempt(take) {
-    try {
-        return take();
-    } catch {
-        return null;
-    }
-}
-
 /** Busy and total processor time so far, from the text of /proc/stat. */
 export function processorTimes(text) {
     const line = text.split('\n').find(row => row.startsWith('cpu '));
@@ -39,53 +22,45 @@ export function memoryFrom(text) {
     return {totalBytes: kilobytes('MemTotal'), availableBytes: kilobytes('MemAvailable')};
 }
 
-/** Used and free bytes of the disk holding `path`, counted as `df` does. */
-export function diskOf(path) {
-    const info = Gio.File.new_for_path(path)
-        .query_filesystem_info('filesystem::used,filesystem::free', null);
-    const usedBytes = info.get_attribute_uint64('filesystem::used');
-    const freeBytes = info.get_attribute_uint64('filesystem::free');
-    return {path, usedBytes, freeBytes, usedPercent: 100 * usedBytes / (usedBytes + freeBytes)};
+// A source that fails is unknown, never zero.
+async function attempt(take) {
+    try {
+        return await take();
+    } catch {
+        return null;
+    }
 }
 
-/**
- * Takes readings for the wolf's mood. The processor reading covers the time
- * since the previous one, so the first is unknown.
- *
- * @param {object} sources
- * @param {string[]} sources.disks folders whose disks to watch; the fullest counts
- * @param {() => string} [sources.processor] the text of /proc/stat
- * @param {() => string} [sources.memory] the text of /proc/meminfo
- * @param {(path: string) => object} [sources.disk]
- * @param {() => number} [sources.now] seconds on a clock that only moves forward
- */
-export function createMeters({
-    disks,
-    processor = () => read('/proc/stat'),
-    memory = () => read('/proc/meminfo'),
-    disk = diskOf,
-    now = () => GLib.get_monotonic_time() / 1e6,
-}) {
+/** Take at most one sample at a time. The first sample has no CPU baseline. */
+export function createMeters({disks, processor, memory, disk, now}) {
     let previous = null;
+    let pending = false;
     return {
-        read() {
-            const times = attempt(() => processorTimes(processor()));
-            const elapsed = times && previous ? times.total - previous.total : 0;
-            const cpu = elapsed > 0 ? 100 * (times.busy - previous.busy) / elapsed : null;
-            previous = times;
-
-            const memoryNow = attempt(() => memoryFrom(memory()));
-            const fullest = disks.map(path => attempt(() => disk(path)))
-                .filter(Boolean)
-                .sort((a, b) => b.usedPercent - a.usedPercent)[0] ?? null;
-            return {
-                at: now(),
-                cpu,
-                memoryAvailable: memoryNow && 100 * memoryNow.availableBytes / memoryNow.totalBytes,
-                diskUsed: fullest?.usedPercent ?? null,
-                memory: memoryNow,
-                disk: fullest,
-            };
+        async read() {
+            if (pending)
+                return null;
+            pending = true;
+            try {
+                const [times, memoryNow, ...volumes] = await Promise.all([
+                    attempt(async () => processorTimes(await processor())),
+                    attempt(async () => memoryFrom(await memory())),
+                    ...disks.map(path => attempt(() => disk(path))),
+                ]);
+                const elapsed = times && previous ? times.total - previous.total : 0;
+                const cpu = elapsed > 0 ? 100 * (times.busy - previous.busy) / elapsed : null;
+                previous = times;
+                const fullest = volumes.filter(Boolean).sort((a, b) => b.usedPercent - a.usedPercent)[0];
+                return {
+                    at: now(),
+                    cpu,
+                    memoryAvailable: memoryNow && 100 * memoryNow.availableBytes / memoryNow.totalBytes,
+                    diskUsed: fullest?.usedPercent ?? null,
+                    memory: memoryNow,
+                    disk: fullest ?? null,
+                };
+            } finally {
+                pending = false;
+            }
         },
     };
 }

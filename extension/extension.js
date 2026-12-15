@@ -11,9 +11,9 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {loadBackgroundScans} from './engine/adapters/config.js';
-import {createMeters} from './monitor/meters.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
+import {systemMeters} from './monitor/sources.js';
 import {BackgroundScans} from './panel/background.js';
 import {ScanStore} from './panel/scan-store.js';
 import {Scanner} from './panel/scanner.js';
@@ -81,7 +81,7 @@ export default class MitoshiCleanerExtension extends Extension {
         this._workAreaId = global.display.connect('workareas-changed', place);
         place();
 
-        this._meters = createMeters({disks: [...new Set([GLib.get_home_dir(), '/'])]});
+        this._meters = systemMeters([...new Set([GLib.get_home_dir(), '/'])]);
         this._notices = new Notices({
             icon: icon('mitoshi-howl'),
             cleanableBytes: () => {
@@ -111,8 +111,11 @@ export default class MitoshiCleanerExtension extends Extension {
         });
     }
 
-    _read() {
-        const reading = this._meters.read();
+    async _read() {
+        const meters = this._meters;
+        const reading = await meters.read();
+        if (!reading || meters !== this._meters)
+            return;
         const previous = this._mood.pose;
         this._mood = nextMood(this._mood, reading);
         this._showPose();
@@ -148,7 +151,9 @@ export default class MitoshiCleanerExtension extends Extension {
         this._wolf = null;
         this._indicator?.destroy();
         this._indicator = null;
+        this._meters?.destroy();
         this._meters = null;
+        this._mood = null;
         this._override = null;
         this._icon = null;
         this._panelIcon = null;
