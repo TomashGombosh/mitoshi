@@ -31,11 +31,17 @@ function eachLine(pipe, cancellable, onLine) {
  * @param {string[]} argv
  * @param {(value: object) => void} onLine
  * @returns {{done: Promise<void>, stop: () => void}} `done` fails if the engine
- *     fails, is stopped, or prints something that is not JSON
+ *     cannot start, fails, is stopped, or prints something that is not JSON
  */
 export function engineLines(argv, onLine) {
-    const process = Gio.Subprocess.new(argv,
-        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+    let process;
+    try {
+        process = Gio.Subprocess.new(argv,
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+    } catch (error) {
+        // Callers clear their busy state when the completion promise settles.
+        return {done: Promise.reject(error), stop() {}};
+    }
     const cancellable = new Gio.Cancellable();
     let unreadable = null;
     const said = [];

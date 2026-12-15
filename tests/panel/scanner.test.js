@@ -90,6 +90,7 @@ test('a failed scan is saved with what went wrong', async () => {
     engine.runs[0].end('gjs is missing');
     await settled();
 
+    assertEqual([scans.scanning, scans.advice.scanning], [false, false]);
     assertEqual([scans.advice.failure, store.saves.length], ['gjs is missing', 1]);
 });
 
