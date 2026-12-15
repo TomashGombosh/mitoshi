@@ -19,11 +19,12 @@ import {scan} from './scan.js';
  */
 export async function clean(cleaners, ids, progress = () => {}) {
     const found = new Map();
+    const seen = new Set();
     const errors = [];
     progress({event: 'checking'});
     // Only the cleaners that own one of the ids need to look again.
     for (const cleaner of cleaners.filter(({prefix}) => ids.some(id => id.startsWith(`${prefix}:`)))) {
-        const report = await scan([cleaner]);
+        const report = await scan([cleaner], seen);
         errors.push(...report.errors);
         for (const finding of report.findings)
             found.set(finding.id, {cleaner, finding});

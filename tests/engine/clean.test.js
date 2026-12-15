@@ -1,5 +1,5 @@
 import {clean} from '../../extension/engine/app/clean.js';
-import {assertEqual, test} from '../harness.js';
+import {assertEqual, assertFails, test} from '../harness.js';
 
 const finding = (id, blockers = []) => ({id: `x:${id}`, label: id.toUpperCase(), kind: 'rebuildable', blockers});
 
@@ -148,4 +148,11 @@ test('an item a cleaner forgot to answer for is skipped, not taken as removed', 
     const report = await clean([cleaner], ['y:a']);
 
     assertEqual(report.skipped.map(item => item.reason), ['the cleaner did not say what it did']);
+});
+
+test('ambiguous IDs abort cleanup before any removal', async () => {
+    const first = fakeCleaner([finding('a'), finding('b')], succeed);
+    const second = fakeCleaner([finding('b')], succeed);
+    await assertFails(() => clean([first, second], ['x:a', 'x:b']), /Duplicate finding id: x:b/);
+    assertEqual([first.removals, second.removals], [[], []]);
 });
