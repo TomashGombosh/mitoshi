@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: node --test tests/motion.test.mjs
+      - run: node --test tests/*.test.mjs
 
   test:
     name: Validate and test (Ubuntu ${{ matrix.ubuntu }})

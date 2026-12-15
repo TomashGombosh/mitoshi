@@ -21,6 +21,33 @@ Mitoshi is a GNOME Shell extension with a wolf that watches a developer's Ubuntu
 | 13 | Releases | One release with all features |
 | 14 | Licences | Code: MIT. Artwork: CC BY 4.0 |
 
+## Dependency direction
+
+Keep decisions independent of GNOME, subprocesses and file access. The entry points
+supply these operations to the modules that need them. Paths below are relative to
+`extension/`.
+
+| Module | Allowed imports |
+|---|---|
+| `engine/domain/` | Other domain files in the same directory |
+| `engine/app/` and `engine/cleaners/` | Files in their own directory and engine domain files |
+| `monitor/meters.js`, `mood.js`, `schedule.js` | Each other and engine domain files |
+| `panel/advice.js` | Engine domain files |
+| `panel/scanner.js` | Panel advice and engine domain files |
+
+For example, a cleaner receives filesystem operations from `engine/cleaners.js`.
+The CLI wires cleaners together in `engine/main.js`. In the Shell, `extension.js`
+supplies the engine runner and scan store to the scanner. Keep GIO meter reads
+in `monitor/sources.js` and calculations in `monitor/meters.js`.
+
+Use static imports in the modules above. ESLint checks imports and re-exports
+and rejects dynamic imports there. Keep GTK out of the Shell and Shell UI
+libraries out of preferences.
+
+Run `npm run lint` to check the repository. Run `node --test tests/architecture.test.mjs`
+to check allowed and forbidden examples against the ESLint configuration.
+Update the table and those examples together when changing a dependency rule.
+
 ## Components
 
 ```
