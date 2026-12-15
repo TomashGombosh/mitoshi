@@ -1,5 +1,6 @@
 import {output} from '../../extension/engine/adapters/run.js';
-import {lowPriority, Scanner} from '../../extension/panel/scanner.js';
+import {lowPriority, panelEngine} from '../../extension/panel/engine.js';
+import {Scanner} from '../../extension/panel/scanner.js';
 import {assertEqual, test} from '../harness.js';
 
 const ENGINE = '/opt/mitoshi/engine/main.js';
@@ -47,7 +48,7 @@ const settled = async () => {
 function scanner({saved = null, now = () => 5000} = {}) {
     const engine = fakeEngine();
     const store = memoryStore(saved);
-    const scans = new Scanner({engine: ENGINE, store, run: engine.run, now});
+    const scans = new Scanner({engine: panelEngine(ENGINE, engine.run), store, now});
     let changes = 0;
     scans.watch(() => changes++);
     return {scans, engine, store, changes: () => changes};
@@ -142,6 +143,8 @@ test('once destroyed, nothing runs and nobody is told', async () => {
     scans.scan();
     const before = changes();
     scans.destroy();
+    scans.scan();
+    assertEqual(engine.runs.length, 1);
     await settled();
 
     assertEqual([engine.runs[0].stopped, scans.scanning, changes()], [true, false, before]);

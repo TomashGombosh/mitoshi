@@ -1,7 +1,7 @@
 import GLib from 'gi://GLib';
 
-import {engineLines} from '../../extension/panel/engine.js';
-import {assertEqual, test} from '../harness.js';
+import {engineLines, panelEngine} from '../../extension/panel/engine.js';
+import {assertEqual, assertFails, test} from '../harness.js';
 
 // Follows the engine until it is done, as the desktop would.
 async function follow(script, {stopAfter = null} = {}) {
@@ -38,4 +38,40 @@ test('stopping ends the engine at once', async () => {
     const {lines, outcome, seconds} = await follow('echo \'{"n": 1}\'; sleep 5; echo \'{"n": 2}\'', {stopAfter: 1});
 
     assertEqual([lines.length, outcome, seconds < 3], [1, 'Stopped', true]);
+});
+
+test('the panel sends only selected IDs and reads a program sample', async () => {
+    const commands = [];
+    const engine = panelEngine('/main.js', (argv, emit) => {
+        commands.push(argv);
+        if (argv.at(-1) === 'programs')
+            emit({cpu: [], memory: []});
+        else
+            emit({event: 'checking'});
+        return {done: Promise.resolve(), stop() {}};
+    });
+    const progress = [];
+    await engine.clean(['x:a', 'x:b'], event => progress.push(event)).done;
+    assertEqual(progress, [{event: 'checking'}]);
+    assertEqual(await engine.programs().result, {cpu: [], memory: []});
+    assertEqual(commands, [
+        ['gjs', '-m', '/main.js', 'clean', '--each', 'x:a', 'x:b'],
+        ['gjs', '-m', '/main.js', 'programs'],
+    ]);
+});
+
+test('program monitoring rejects an empty response', async () => {
+    const engine = panelEngine('/main.js', () => ({done: Promise.resolve(), stop() {}}));
+    await assertFails(() => engine.programs().result, /no program readings/);
+});
+
+test('stopping a program sample cancels the underlying run', async () => {
+    const engine = panelEngine('/main.js', () => {
+        let cancel;
+        const done = new Promise((_resolve, reject) => (cancel = reject));
+        return {done, stop: () => cancel(new Error('Stopped'))};
+    });
+    const sample = engine.programs();
+    sample.stop();
+    await assertFails(() => sample.result, /Stopped/);
 });

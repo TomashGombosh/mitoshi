@@ -1,25 +1,6 @@
-import GLib from 'gi://GLib';
-
 import {Advice} from './advice.js';
-import {engineLines} from './engine.js';
 
-/** Seconds on the wall clock, which keeps counting while the computer sleeps. */
-export const wallClock = () => GLib.get_real_time() / 1e6;
-
-/**
- * The command, at the lowest processor and disk priority where the tools for
- * it are installed. The programs it starts get the same priority.
- */
-export function lowPriority(argv) {
-    const nice = GLib.find_program_in_path('nice');
-    const ionice = GLib.find_program_in_path('ionice');
-    return [
-        ...nice ? [nice, '-n', '19'] : [],
-        // -t runs the command even where the disk priority cannot be set.
-        ...ionice ? [ionice, '-c', '3', '-t'] : [],
-        ...argv,
-    ];
-}
+export const wallClock = () => Date.now() / 1000;
 
 /**
  * Runs scans in the engine and keeps the last one's advice. The advice is
@@ -28,17 +9,15 @@ export function lowPriority(argv) {
 export class Scanner {
     /**
      * @param {object} options
-     * @param {string} options.engine the engine's main.js
+     * @param {object} options.engine starts a scan and streams reports
      * @param {{load: () => Promise<object|null>, save: (snapshot: object) => void,
      *     clear: () => void}} options.store
-     * @param {typeof engineLines} [options.run]
      * @param {() => number} [options.now] wall-clock seconds
      */
-    constructor({engine, store, run = engineLines, now = wallClock}) {
+    constructor({engine, store, now = wallClock}) {
         this.advice = new Advice();
         this._engine = engine;
         this._store = store;
-        this._run = run;
         this._now = now;
         this._running = null;
         this._watchers = [];
@@ -68,11 +47,12 @@ export class Scanner {
      * @param {{background?: boolean}} [options] a background scan runs at the lowest priority
      */
     scan({background = false} = {}) {
+        if (this._destroyed)
+            return;
         this.stop();
         this._newer = true;
         this.advice.start();
-        const argv = ['gjs', '-m', this._engine, 'scan', '--each'];
-        const running = this._run(background ? lowPriority(argv) : argv, line => {
+        const running = this._engine.scan(background, line => {
             if (this._running !== running)
                 return;
             this.advice.add(line);

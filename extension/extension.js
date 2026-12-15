@@ -15,6 +15,7 @@ import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
 import {systemMeters} from './monitor/sources.js';
 import {BackgroundScans} from './panel/background.js';
+import {panelEngine} from './panel/engine.js';
 import {ScanStore} from './panel/scan-store.js';
 import {Scanner} from './panel/scanner.js';
 import {Notices} from './ui/notices.js';
@@ -41,13 +42,12 @@ export default class MitoshiCleanerExtension extends Extension {
         // A pose the panel asks for while cleaning, over the one the readings give.
         this._override = null;
         this._mood = initialMood;
-        this._scanner = new Scanner({
-            engine: GLib.build_filenamev([this.path, 'engine', 'main.js']),
-            store: new ScanStore(),
-        });
+        const engine = panelEngine(GLib.build_filenamev([this.path, 'engine', 'main.js']));
+        this._scanner = new Scanner({engine, store: new ScanStore()});
         this._panel = new Panel({
             menu: this._indicator.menu,
             extensionPath: this.path,
+            engine,
             scanner: this._scanner,
             openPreferences: () => this.openPreferences(),
             setPose: pose => {

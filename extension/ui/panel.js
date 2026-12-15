@@ -6,11 +6,9 @@ import St from 'gi://St';
 import {CheckBox} from 'resource:///org/gnome/shell/ui/checkBox.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {busiestPrograms} from '../monitor/programs.js';
 import {Kind} from '../engine/domain/finding.js';
 import {asksPassword, checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, setupOf, toneOf}
     from '../panel/advice.js';
-import {engineLines} from '../panel/engine.js';
 import {wallClock as now} from '../panel/scanner.js';
 import {button, column, portrait, row, text, track} from './widgets.js';
 
@@ -34,16 +32,17 @@ export class Panel {
     /**
      * @param {object} options
      * @param {PopupMenu.PopupMenu} options.menu
+     * @param {object} options.engine
      * @param {string} options.extensionPath
      * @param {import('../panel/scanner.js').Scanner} options.scanner
      * @param {() => void} options.openPreferences
      * @param {(pose: string|null) => void} options.setPose a pose that overrides
      *     the readings, or null to follow them again
      */
-    constructor({menu, extensionPath, scanner, openPreferences, setPose}) {
+    constructor({menu, extensionPath, engine, scanner, openPreferences, setPose}) {
         this._menu = menu;
         this._path = extensionPath;
-        this._engine = GLib.build_filenamev([extensionPath, 'engine', 'main.js']);
+        this._engine = engine;
         this._openPreferences = openPreferences;
         this._setPose = setPose;
         this._scanner = scanner;
@@ -204,7 +203,7 @@ export class Panel {
 
     _measurePrograms() {
         this._stopPrograms();
-        const measuring = busiestPrograms(this._engine);
+        const measuring = this._engine.programs();
         this._programs = measuring;
         measuring.result.then(programs => {
             if (this._programs !== measuring)
@@ -489,7 +488,7 @@ export class Panel {
         this._cleaning = cleaning;
         this._setPose('patrol');
         this._show('cleaning');
-        const running = engineLines(['gjs', '-m', this._engine, 'clean', '--each', ...selection.map(({id}) => id)],
+        const running = this._engine.clean(selection.map(({id}) => id),
             line => {
                 cleaning.add(line);
                 if (!this._destroyed && this._screen === 'cleaning')
