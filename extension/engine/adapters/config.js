@@ -2,9 +2,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {expandHome, shortenHome} from '../domain/settings.js';
+import {backgroundScans, configPath, parseSettings} from './settings-file.js';
 
-export const configPath = () =>
-    GLib.build_filenamev([GLib.get_user_config_dir(), 'mitoshi-cleaner', 'config.json']);
+export {configPath};
 
 // Everything in the file, including what this version does not know about.
 function readSettings(path) {
@@ -13,10 +13,7 @@ function readSettings(path) {
         return {};
 
     const [, contents] = file.load_contents(null);
-    const settings = JSON.parse(new TextDecoder().decode(contents));
-    if (typeof settings !== 'object' || settings === null || Array.isArray(settings))
-        throw new Error('The settings file does not hold settings');
-    return settings;
+    return parseSettings(contents);
 }
 
 function absolutePaths(values, field) {
@@ -62,10 +59,7 @@ export function saveConfig({projectFolders, ignore}, path = configPath()) {
 
 /** Whether the extension may check for files to clean in the background: yes, unless turned off. */
 export function loadBackgroundScans(path = configPath()) {
-    const value = readSettings(path).backgroundScans ?? true;
-    if (typeof value !== 'boolean')
-        throw new Error('"backgroundScans" must be true or false');
-    return value;
+    return backgroundScans(readSettings(path));
 }
 
 /** Writes the setting and keeps the others, like `saveConfig`. */

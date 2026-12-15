@@ -48,6 +48,20 @@ Run `npm run lint` to check the repository. Run `node --test tests/architecture.
 to check allowed and forbidden examples against the ESLint configuration.
 Update the table and those examples together when changing a dependency rule.
 
+## GNOME review notes
+
+The Shell uses asynchronous GIO for settings, meter readings, saved scan results
+and the notification rate-limit file. The engine and GTK preferences still use
+synchronous configuration reads in their own processes. Disabling the extension
+cancels pending checks, meter reads and notification work, and destroys the panel
+icon before its parent button.
+
+The extension and preferences launch `engine/main.js` with `gjs -m`.
+That standalone entry point imports the bundled cleaners and adapters. Shexli's
+import check starts with `extension.js` and `prefs.js`, so it can list modules
+that are only loaded by the subprocess. The bundle needs those modules for scans
+and cleanup.
+
 ## Components
 
 ```

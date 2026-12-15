@@ -1,3 +1,4 @@
+#!@GJS@ -m
 import GLib from 'gi://GLib';
 import System from 'system';
 

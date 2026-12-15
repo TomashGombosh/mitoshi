@@ -51,14 +51,16 @@ export function preview(settings, finding, check, identity) {
 /** Only the reviewed body is sent. Authentication stays out of the preview. */
 export async function explain(request, {load, lookup, post}, cancellable) {
     const {provider, model, body} = request;
-    const current = () => {
-        const settings = load();
+    const current = async () => {
+        if (cancellable.is_cancelled())
+            return false;
+        const settings = await load(cancellable);
         return !cancellable.is_cancelled() && settings?.provider === provider && settings.model === model;
     };
-    if (!Object.hasOwn(providers, provider) || !current())
+    if (!Object.hasOwn(providers, provider) || !await current())
         throw new Error('Review the current settings before sending.');
     const key = await lookup(provider, cancellable);
-    if (!key || !current())
+    if (!key || !await current())
         throw new Error('Check the saved key and provider in Preferences.');
     const anthropic = provider === 'Anthropic';
     const headers = anthropic ? {'x-api-key': key, 'anthropic-version': '2023-06-01'} :

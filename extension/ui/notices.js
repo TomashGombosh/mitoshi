@@ -1,9 +1,22 @@
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
+import {readFile, writeState} from '../engine/adapters/state-file.js';
 import {howlNotice, shouldNotify} from '../monitor/mood.js';
+
+function stateFrom(contents) {
+    if (contents === null)
+        return {};
+    try {
+        const state = JSON.parse(new TextDecoder().decode(contents));
+        return state && typeof state === 'object' && !Array.isArray(state) ? state : {};
+    } catch {
+        return {};
+    }
+}
 
 /**
  * Tells the user when the wolf starts to howl, at most once a day. When it
@@ -20,48 +33,40 @@ export class Notices {
         statePath = GLib.build_filenamev([GLib.get_user_state_dir(), 'mitoshi-cleaner', 'state.json'])}) {
         this._icon = icon;
         this._cleanableBytes = cleanableBytes;
-        this._statePath = statePath;
+        this._file = Gio.File.new_for_path(statePath);
+        this._pending = null;
     }
 
-    _state() {
-        try {
-            const [, contents] = GLib.file_get_contents(this._statePath);
-            const state = JSON.parse(new TextDecoder().decode(contents));
-            return state !== null && typeof state === 'object' && !Array.isArray(state) ? state : {};
-        } catch {
-            return {};
-        }
-    }
-
-    /**
-     * @param {string} previousPose
-     * @param {{pose: string, reasons: string[]}} mood
-     * @param {object} reading
-     */
-    consider(previousPose, mood, reading) {
+    async consider(previousPose, mood, reading) {
         const now = Math.floor(GLib.get_real_time() / 1e6);
-        // Only a transition into howl needs the persisted rate limit.
-        if (!shouldNotify(previousPose, mood.pose, null, now))
-            return;
-        const state = this._state();
-        const last = Number.isFinite(state.howlNotifiedAt) ? state.howlNotifiedAt : null;
-        if (!shouldNotify(previousPose, mood.pose, last, now))
+        if (this._pending || !shouldNotify(previousPose, mood.pose, null, now))
             return;
 
-        // Kept first, so that a failure to show can never repeat it.
+        const operation = new Gio.Cancellable();
+        this._pending = operation;
         try {
-            GLib.mkdir_with_parents(GLib.path_get_dirname(this._statePath), 0o700);
-            GLib.file_set_contents(this._statePath, JSON.stringify({...state, howlNotifiedAt: now}));
+            const contents = await readFile(this._file, operation);
+            const state = stateFrom(contents);
+            const last = Number.isFinite(state.howlNotifiedAt) ? state.howlNotifiedAt : null;
+            if (!shouldNotify(previousPose, mood.pose, last, now) || operation.is_cancelled())
+                return;
+
+            // Save the rate limit before showing the notification.
+            await writeState(this._file, {...state, howlNotifiedAt: now}, operation);
+            if (!operation.is_cancelled()) {
+                this._show(howlNotice({
+                    reasons: mood.reasons,
+                    reading,
+                    cleanableBytes: this._cleanableBytes(),
+                    size: bytes => GLib.format_size(bytes),
+                }));
+            }
         } catch (error) {
-            logError(error, 'Mitoshi could not record the notification');
-            return;
+            if (!operation.is_cancelled())
+                logError(error, 'Mitoshi could not record or show the notification');
+        } finally {
+            this._pending = null;
         }
-        this._show(howlNotice({
-            reasons: mood.reasons,
-            reading,
-            cleanableBytes: this._cleanableBytes(),
-            size: bytes => GLib.format_size(bytes),
-        }));
     }
 
     _show({title, body}) {
@@ -78,6 +83,7 @@ export class Notices {
     }
 
     destroy() {
+        this._pending?.cancel();
         this._source?.destroy();
         this._source = null;
     }

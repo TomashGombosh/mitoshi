@@ -10,7 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {loadBackgroundScans} from './engine/adapters/config.js';
+import {backgroundScans, readSettings} from './engine/adapters/settings-file.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
 import {systemMeters} from './monitor/sources.js';
@@ -93,15 +93,7 @@ export default class MitoshiCleanerExtension extends Extension {
         this._background = new BackgroundScans({
             scanner: this._scanner,
             busy: () => this._panel.busy,
-            enabled: () => {
-                // Nothing runs unasked while the settings cannot be read. The
-                // panel's own scan and the preferences say what is wrong.
-                try {
-                    return loadBackgroundScans();
-                } catch {
-                    return false;
-                }
-            },
+            enabled: async cancellable => backgroundScans(await readSettings(cancellable)),
             power: this._power,
         });
         this._read();
@@ -149,6 +141,8 @@ export default class MitoshiCleanerExtension extends Extension {
         this._scanner = null;
         this._wolf?.destroy();
         this._wolf = null;
+        this._panelIcon?.destroy();
+        this._panelIcon = null;
         this._indicator?.destroy();
         this._indicator = null;
         this._meters?.destroy();
@@ -156,6 +150,5 @@ export default class MitoshiCleanerExtension extends Extension {
         this._mood = null;
         this._override = null;
         this._icon = null;
-        this._panelIcon = null;
     }
 }

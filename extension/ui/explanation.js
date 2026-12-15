@@ -47,20 +47,30 @@ export function explainButton(item, finding, check, preferences) {
         }
     }
 
-    return button('Explain', () => {
+    return button('Explain', async () => {
         if (box.visible) {
             close();
             return;
         }
         box.visible = true;
+        const operation = new Gio.Cancellable();
+        pending = operation;
+        message('Reading Explain settings…');
         let request;
         try {
-            request = previewItem(finding, check);
+            request = await previewItem(finding, check, operation);
         } catch {
-            message('Check your Explain settings in Preferences.');
-            box.add_child(button('Preferences', preferences));
+            if (!operation.is_cancelled()) {
+                message('Check your Explain settings in Preferences.');
+                box.add_child(button('Preferences', preferences));
+            }
             return;
+        } finally {
+            if (pending === operation)
+                pending = null;
         }
+        if (operation.is_cancelled())
+            return;
         if (!request) {
             message('AI explanations are off. Set up a provider in Preferences to use them.');
             box.add_child(button('Preferences', preferences));
