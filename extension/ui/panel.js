@@ -10,6 +10,7 @@ import {Kind} from '../engine/domain/finding.js';
 import {asksPassword, checkedText, Cleaning, overviewCopy, riskOf, RISKS, selectable, sentence, setupOf, toneOf}
     from '../panel/advice.js';
 import {wallClock as now} from '../panel/scanner.js';
+import {explainButton} from './explanation.js';
 import {button, column, portrait, row, text, track} from './widgets.js';
 
 // A scan this recent is reused when the panel opens again.
@@ -63,8 +64,12 @@ export class Panel {
         this._openId = menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._opened();
-            else
+            else {
                 this._stopPrograms();
+                // Discard previews and cancel pending explanations when the menu closes.
+                if (this._screen === 'advice')
+                    this._screenBox.destroy_all_children();
+            }
         });
         scanner.watch(() => this._changed());
     }
@@ -252,7 +257,7 @@ export class Panel {
         if (this._destroyed)
             return;
         this._refreshOverview();
-        if (this._screen !== 'advice')
+        if (this._screen !== 'advice' || !this._menu.isOpen)
             return;
         const scrolled = this._adjustment()?.value ?? 0;
         this._show('advice');
@@ -415,6 +420,7 @@ export class Panel {
         if (risk === 'manual' && finding.details?.path)
             bottom.add_child(button('Open folder', () => this._openFolder(finding.details.path)));
         item.add_child(bottom);
+        bottom.add_child(explainButton(item, finding, check, () => this._choosePreferences()));
         return item;
     }
 

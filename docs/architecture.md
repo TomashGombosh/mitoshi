@@ -116,11 +116,15 @@ Mitoshi never deletes them.
 
 ## AI
 
-- Off by default. It explains; it cannot add, tick or run a cleanup.
-- Two adapters: Anthropic, and the OpenAI-compatible format (OpenAI, Gemini, OpenRouter).
-- Keys are stored in the GNOME Keyring.
-- Sent: categories, sizes, states, and folder, branch and process names. Never sent: paths, command lines, file contents. Home path and username are removed.
-- "Show what will be sent" is available before the first request.
+- Explanations are off by default. The panel passes a single finding to `panel/explanations.js`,
+  which builds a frozen preview with a sanitized name, category, size and risk.
+  Paths, IDs, ignored files, command lines, selection state and file contents stay local.
+- Each Send uses the exact previewed body. Provider and model are rechecked before and after
+  key lookup. The per-provider key lives in GNOME Keyring and travels in the authentication header.
+- `panel/provider.js` uses fixed HTTPS endpoints with redirects disabled. Anthropic uses Messages.
+  OpenAI, Gemini and OpenRouter use Chat Completions. Closing the review cancels pending work.
+- Responses are bounded and rendered as plain text. The explanation view receives no cleanup
+  or selection controls. Tests inject fake provider responses and never call external AI services.
 
 ## Moods
 

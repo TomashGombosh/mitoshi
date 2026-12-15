@@ -103,6 +103,23 @@ Locked items say why and cannot be ticked. **Submit** shows exactly what will go
 worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a
 minute and the panel lists what was freed and what was skipped, with the reason.
 
+## Optional AI explanations
+
+Explain is off by default. In **Preferences → Explain**, choose Anthropic, OpenAI,
+Gemini or OpenRouter. Enter a model ID supported by your account and an API key,
+then choose **Save and enable**. This feature needs GNOME Keyring, libsecret
+(`gir1.2-secret-1`) and libsoup 3 (`gir1.2-soup-3.0`).
+
+In **Review cleanup**, choose **Explain** on one item. Read the request preview
+and choose **Send** only if you are comfortable sharing it. The provider receives
+the model, instructions and that item's category, shortened name, size and risk.
+A name can still identify a private project. Your key authenticates the request
+and your provider may charge you. Scans never contact AI providers.
+
+Replies appear as plain text and cannot select or remove items. **Turn off**
+keeps the saved key for reuse. **Forget selected provider’s key** deletes it
+from the keyring and disables explanations if that provider is active.
+
 ## System files
 
 Old snap versions, system logs older than 2 weeks and the package files apt downloaded belong to the system, so only
