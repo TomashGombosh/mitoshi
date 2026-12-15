@@ -1,10 +1,33 @@
 # Mitoshi Cleaner · ミトシ
 
-*Your silent guardian of memory.*
+**Find what’s filling your disk and reclaim space from old development files, right from the GNOME top bar.**
 
-Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. The command-line engine can scan and remove linked Git worktrees and eligible rebuildable project folders. The GNOME Shell extension shows the wolf, whose pose follows the computer's processor, memory and disk, and a cleanup panel in its top-bar menu.
+Mitoshi is a desktop companion for developers on Ubuntu 24.04 and 26.04. Its wolf changes pose as CPU, memory and disk pressure rise. Open the panel to see what’s using resources and review what you can remove.
 
-[User guide](https://tomashgombosh.github.io/mitoshi/) · [Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
+[GNOME Extensions listing](https://extensions.gnome.org/extension/12361/mitoshi-cleaner/) · [User guide](https://tomashgombosh.github.io/mitoshi/) · [Report a problem](https://github.com/TomashGombosh/mitoshi/issues)
+
+| Monitor resources | Review cleanup | Confirm removal |
+| :---: | :---: | :---: |
+| ![Mitoshi’s top-bar panel with CPU, memory and disk meters beside the desktop wolf](docs/screenshots/desktop-overview.png) | ![Cleanup review showing an unchecked permanent worktree and selected rebuildable folders](docs/screenshots/review-cleanup.png) | ![Confirmation showing selected folders and the Remove button](docs/screenshots/confirm-cleanup.png) |
+
+*Screenshots captured in GNOME Shell 50 with example readings and project data.*
+
+## What you can do
+
+- **See what’s using resources.** Check live CPU, memory and disk readings, plus the programs using the most CPU and memory.
+- **Find space you can reclaim.** Review rebuildable caches and project folders, merged Git worktrees, unused Podman data, Android emulators and Trash.
+- **Choose what gets removed.** Each finding explains what removal does. Permanent items start unchecked, and Mitoshi checks the selected items again before removing them.
+- **Ask for an explanation.** Optional AI explanations show what will be sent before you choose Send. They start off.
+
+## Get started
+
+1. Open the [store listing](https://extensions.gnome.org/extension/12361/mitoshi-cleaner/) on GNOME Shell 46 or 50. Select **Install** when it’s available. If the listing is still under review, see [Development](#development) for a local preview.
+2. Open Mitoshi’s top-bar menu, choose **Preferences**, then add the project folders you want scanned.
+3. Open **Review advice**, check the items you want to remove, and review the confirmation screen.
+
+The [optional system helper](helper/README.md) adds cleanup for selected system files. You can use the rest of Mitoshi without it.
+
+[Panel prototype](https://tomashgombosh.github.io/mitoshi/docs/panel.html) · [Design system](docs/design-system.md) · [Brand guide](docs/brand-guidelines.md) · [Architecture](docs/architecture.md) · [Design brief](docs/design-brief.md)
 
 ## Desktop companion
 
