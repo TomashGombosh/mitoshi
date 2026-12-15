@@ -75,3 +75,22 @@ test('stopping a program sample cancels the underlying run', async () => {
     sample.stop();
     await assertFails(() => sample.result, /Stopped/);
 });
+
+test('a failed launch returns a stoppable run for scans, cleanup and program samples', async () => {
+    const engine = panelEngine('/main.js', (_argv, emit) =>
+        engineLines(['/nonexistent/mitoshi-engine'], emit));
+    const lines = [];
+    const report = line => lines.push(line);
+
+    const scan = engine.scan(false, report);
+    scan.stop();
+    await assertFails(() => scan.done, /mitoshi-engine/);
+
+    const cleanup = engine.clean(['cache:a'], report);
+    await assertFails(() => cleanup.done, /mitoshi-engine/);
+
+    const sample = engine.programs();
+    sample.stop();
+    await assertFails(() => sample.result, /mitoshi-engine/);
+    assertEqual(lines, []);
+});
