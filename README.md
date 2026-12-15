@@ -40,13 +40,14 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 | `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
 | `extension/panel/` | The panel's rules, the scans it shares with background checks, and the runner that reads the engine's lines |
 | `assets/` | Wolf artwork and top-bar icons |
-| `helper/` | Root helper, installed separately |
+| `helper/` | Root helper and its package, installed separately |
 | `tests/` | Tests, run with GJS |
 | `scripts/` | Repository checks, and the script that writes the panel's stylesheets |
 
 ## Development
 
-Needs `gjs` and `git`, and Node.js for linting only. The preferences tests also need `gir1.2-adw-1` and `xvfb`.
+Needs `gjs`, `git` and `dpkg-deb`, and Node.js for linting only. The preferences tests also need `gir1.2-adw-1` and
+`xvfb`. No test needs administrator rights: the helper's tests use stand-ins for snap, journalctl and apt-get.
 
 ```bash
 npm ci
@@ -92,15 +93,32 @@ Open Mitoshi's top-bar menu. The panel checks for files to clean each time it op
 minutes, and fills the list as each check finishes. **Review advice** lists every item with its size, what removing it
 means and its risk:
 
-- **✓ Safe**: download caches, which come back by themselves.
+- **✓ Safe**: download caches and downloaded package files, which come back by themselves.
 - **↻ Needs rebuilding**: dependency and build folders, and Podman images that can be downloaded again.
-- **! Permanent**: worktrees, volumes, emulators, the Trash, and Podman images built on this computer. These never start
-  ticked.
+- **! Permanent**: worktrees, volumes, emulators, the Trash, Podman images built on this computer, old snap versions
+  and old system logs. These never start ticked.
 - **↗ Manual review**: large folders. Mitoshi only opens them for you.
 
 Locked items say why and cannot be ticked. **Submit** shows exactly what will go, including the ignored files inside a
 worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a
 minute and the panel lists what was freed and what was skipped, with the reason.
+
+## System files
+
+Old snap versions, system logs older than 2 weeks and the package files apt downloaded belong to the system, so only
+the optional root helper removes them. Without it they are listed, locked, with a **Get the helper** button. Get
+`mitoshi-cleaner-helper_*_all.deb` from the [latest release](https://github.com/TomashGombosh/mitoshi/releases/latest)
+and open it in App Center, or install it from a terminal:
+
+```bash
+sudo apt install ./mitoshi-cleaner-helper_*_all.deb
+```
+
+Then check again. System files never start ticked, because removing them asks for an administrator's password. However
+many you tick, the password is asked for once per cleanup. If snap or apt is busy, the result says what could not be
+removed. See [the helper](helper/README.md) for what it does.
+
+## Background checks
 
 Mitoshi also checks in the background every 6 hours while the computer is plugged in, at the lowest priority, so the
 panel opens with advice ready, even after the screen was locked. Background checks only look: nothing is removed until
@@ -133,7 +151,7 @@ gjs -m extension/engine/main.js programs
 
 `programs` lists the programs using the most processor over one second, and the most memory. `scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
 repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,
-`emulator`, `trash` or `folder`. With `--each`, it prints a line of JSON for each check as soon as that check is done;
+`emulator`, `trash`, `system` or `folder`. With `--each`, it prints a line of JSON for each check as soon as that check is done;
 `clean --each` likewise prints a line before and after each item, then the result. Every item says what removing it
 means in `effect`.
 
@@ -162,6 +180,9 @@ Without choosing any folders, it also checks:
 | Podman volumes that no container uses | Their data, for good | |
 | Android emulators | Their apps and data, for good | the emulator runs |
 | Trash | Everything in it, for good | |
+| Old snap versions, through the helper | Going back to them | |
+| System logs older than 2 weeks, through the helper | Reading them, for good | |
+| Downloaded package files, through the helper | Downloaded again when needed | |
 
 Other folders of 5 GiB or more are listed so you can look at them. `clean` never removes them.
 

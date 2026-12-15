@@ -46,6 +46,10 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 - The panel follows a cleanup line by line (`clean --each`). Closing the menu or turning the extension off never stops
   a cleanup half way: a worktree could be left half removed.
 - Without the helper installed, its items show how to install it. Everything else works.
+- System files are sized without administrator rights, from `snap list --all` and folder listings, one item for each
+  of the helper's actions. They never start ticked, because removing them asks for a password. The engine runs the
+  helper once for all the ticked ones, so the password is asked for once, and measures what was freed by checking
+  again. The helper prints one line of JSON per action; pkexec's exit codes say when the password was not given.
 
 ## Cleaners
 
@@ -59,9 +63,9 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 | Podman volumes | Permanent | No |
 | Trash | Permanent | No |
 | Android emulators | Permanent | No |
-| Disabled snap versions | Permanent | Yes |
-| System logs | Permanent | Yes |
-| Package cache | Rebuildable | Yes |
+| Disabled snap versions (one item) | Permanent | Yes |
+| System logs older than 2 weeks (one item) | Permanent | Yes |
+| Downloaded package files (one item) | Rebuildable | Yes |
 
 Other folders of 5 GiB or more, one or two levels below the home folder, are reported with an "Open folder" button.
 Mitoshi never deletes them.
@@ -79,7 +83,9 @@ Mitoshi never deletes them.
 6. Build folders and dependencies are not offered while in use or recently changed: a file anywhere in the checkout
    changed in the last 24 hours. Each must also be ignored by Git, hold no tracked files and sit beside a matching
    project file.
-7. The root helper is root-owned, accepts only an action name, finds its own targets and asks for the password on every run.
+7. The root helper is root-owned, accepts only action names, finds its own targets and asks for the password on every
+   run. Its permission (`auth_admin`) allows only an administrator at the computer itself. The engine runs it only when
+   root alone can change it.
 
 ## AI
 
@@ -155,7 +161,7 @@ Confirmed by the owner.
 - **Folder suggestions:** up to eight folders that hold Git checkouts. Home, Desktop, Documents and Downloads are never suggested whole.
 - **Old worktrees:** an unmerged worktree with no commit and no changed file for 30 days is marked `untouched`. It is
   still never offered for removal, because unmerged work could be lost.
-- **Helper packaging:** a `.deb` on GitHub Releases.
+- **Helper packaging:** a `.deb` on GitHub Releases, built and attached by CI when a release is published.
 
 ## Risks
 

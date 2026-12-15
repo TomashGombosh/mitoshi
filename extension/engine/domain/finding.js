@@ -33,7 +33,10 @@ export function createFinding({id, label, kind, sizeBytes, effect, blockers = []
     return Object.freeze({id, label, kind, sizeBytes, effect, blockers, details});
 }
 
-/** Permanent and blocked items are never ticked for the user. */
+/**
+ * Permanent and blocked items are never ticked for the user, nor items that
+ * need a password: cleaning other items must not bring up a password prompt.
+ */
 export function mayBePreselected(finding) {
-    return finding.kind === Kind.REBUILDABLE && finding.blockers.length === 0;
+    return finding.kind === Kind.REBUILDABLE && finding.blockers.length === 0 && finding.details?.needsPassword !== true;
 }

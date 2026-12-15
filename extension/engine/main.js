@@ -10,6 +10,7 @@ import {inParallel, scanEach} from './adapters/parallel.js';
 import {ENGINE_VARIABLE, engineProcess, openPaths, processCommands, processPaths}
     from './adapters/processes.js';
 import {findRepositories} from './adapters/repositories.js';
+import {systemTool} from './adapters/system.js';
 import {clean} from './app/clean.js';
 import {scan} from './app/scan.js';
 import {cacheCleaner} from './cleaners/caches.js';
@@ -17,6 +18,7 @@ import {emulatorCleaner} from './cleaners/emulators.js';
 import {imageCleaner} from './cleaners/images.js';
 import {largeFolderCleaner} from './cleaners/large-folders.js';
 import {leftoverCleaner} from './cleaners/leftovers.js';
+import {systemCleaner} from './cleaners/system.js';
 import {trashCleaner} from './cleaners/trash.js';
 import {volumeCleaner} from './cleaners/volumes.js';
 import {worktreeCleaner} from './cleaners/worktrees.js';
@@ -34,6 +36,8 @@ const usedPaths = () => [...processPaths(engine), ...openPaths(engine)];
 const home = realPath(GLib.get_home_dir());
 const trash = `${realPath(GLib.get_user_data_dir())}/Trash`;
 const podman = podmanTool();
+// Tests point the engine at a folder that stands for the whole system.
+const system = systemTool(GLib.getenv('MITOSHI_SYSTEM_ROOT') ?? '/');
 
 // Worktrees first: removing one takes its build folders with it.
 const cleaners = [
@@ -44,6 +48,7 @@ const cleaners = [
     volumeCleaner({podman}),
     emulatorCleaner({home, loadConfig, usedPaths}),
     trashCleaner({trash, loadConfig}),
+    systemCleaner({system, now}),
     largeFolderCleaner({
         home,
         loadConfig,

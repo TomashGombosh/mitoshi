@@ -98,3 +98,54 @@ test('clean tells what it does, item by item', async () => {
     ]);
     assertEqual([report.removed.length, report.skipped.length], [1, 3]);
 });
+
+function batchCleaner(findings, removeTogether) {
+    const batches = [];
+    return {
+        name: 'batch',
+        prefix: 'y',
+        batches,
+        scan: () => ({findings, errors: []}),
+        removeTogether(items) {
+            batches.push(items.map(item => item.id));
+            return removeTogether(items);
+        },
+    };
+}
+
+test('a cleaner that removes items together gets every ready one at once', async () => {
+    const items = [{...finding('a'), id: 'y:a'}, {...finding('b', ['in use']), id: 'y:b'}, {...finding('c'), id: 'y:c'},
+        {...finding('d'), id: 'y:d', kind: 'report'}];
+    const cleaner = batchCleaner(items, ready => new Map(ready.map(item =>
+        [item.id, item.id === 'y:a' ? {removed: true, freedBytes: 3} : {removed: false, reason: 'busy', freedBytes: 1}])));
+    const other = fakeCleaner([finding('z')], succeed);
+
+    const report = await clean([other, cleaner], ['y:c', 'x:z', 'y:b', 'y:a', 'y:d']);
+
+    assertEqual(cleaner.batches, [['y:c', 'y:a']]);
+    assertEqual(report.removed.map(item => item.id), ['x:z', 'y:a']);
+    assertEqual(report.skipped.map(item => [item.id, item.reason]),
+        [['y:c', 'busy'], ['y:b', 'in use'], ['y:d', 'Mitoshi only reports this, it never removes it']]);
+    assertEqual(report.freedBytes, 9);
+});
+
+test('when removing together fails, every item says why and it is tried once', async () => {
+    const cleaner = batchCleaner([{...finding('a'), id: 'y:a'}, {...finding('b'), id: 'y:b'}], () => {
+        throw new Error('pkexec is missing');
+    });
+    const events = [];
+
+    const report = await clean([cleaner], ['y:a', 'y:b'], event => events.push(event.event));
+
+    assertEqual(cleaner.batches.length, 1);
+    assertEqual(report.skipped.map(item => item.reason), ['pkexec is missing', 'pkexec is missing']);
+    assertEqual(events, ['checking', 'removing', 'skipped', 'removing', 'skipped']);
+});
+
+test('an item a cleaner forgot to answer for is skipped, not taken as removed', async () => {
+    const cleaner = batchCleaner([{...finding('a'), id: 'y:a'}], () => new Map());
+
+    const report = await clean([cleaner], ['y:a']);
+
+    assertEqual(report.skipped.map(item => item.reason), ['the cleaner did not say what it did']);
+});

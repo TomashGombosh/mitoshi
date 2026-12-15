@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Mitoshi Cleaner</vendor>
+  <vendor_url>https://github.com/TomashGombosh/mitoshi</vendor_url>
+  <action id="io.github.tomashgombosh.mitoshi-cleaner.helper">
+    <description>Clean system files with Mitoshi</description>
+    <message>Authentication is required to remove old snap versions, old system logs or downloaded package files</message>
+    <icon_name>user-trash</icon_name>
+    <!-- An administrator's password on every run, and only at the computer itself. -->
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/mitoshi-cleaner-helper</annotate>
+  </action>
+</policyconfig>
