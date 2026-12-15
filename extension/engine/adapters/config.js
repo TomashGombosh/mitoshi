@@ -72,3 +72,16 @@ export function loadBackgroundScans(path = configPath()) {
 export function saveBackgroundScans(on, path = configPath()) {
     writeSettings({...readSettings(path), backgroundScans: on}, path);
 }
+
+export function loadExplanations(path = configPath()) {
+    return readSettings(path).explanations ?? null;
+}
+
+export function saveExplanations(settings, path = configPath()) {
+    const config = readSettings(path);
+    if (settings)
+        config.explanations = {provider: settings.provider, model: settings.model};
+    else
+        delete config.explanations;
+    writeSettings(config, path);
+}
