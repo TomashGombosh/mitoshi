@@ -1,6 +1,6 @@
 import GLib from 'gi://GLib';
 
-import {loadExplanations} from '../engine/adapters/config.js';
+import {readSettings} from '../engine/adapters/settings-file.js';
 import {lookupKey} from '../engine/adapters/keyring.js';
 import {explain, preview} from './explanations.js';
 
@@ -65,8 +65,12 @@ async function post(url, headers, body, cancellable) {
     }
 }
 
-export function previewItem(finding, check) {
-    return preview(loadExplanations(), finding, check,
+async function loadExplanations(cancellable) {
+    return (await readSettings(cancellable)).explanations ?? null;
+}
+
+export async function previewItem(finding, check, cancellable) {
+    return preview(await loadExplanations(cancellable), finding, check,
         {home: GLib.get_home_dir(), username: GLib.get_user_name()});
 }
 

@@ -7,8 +7,7 @@ export const SCHEDULE = Object.freeze({
 });
 
 /**
- * Why a background scan waits, or null when one is due. `enabled` is read
- * last, because reading the user's setting reads a file.
+ * Why a background scan waits, or null when one is due.
  *
  * @param {object} state
  * @param {number} state.sinceStart seconds since the extension started
