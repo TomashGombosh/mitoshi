@@ -77,3 +77,44 @@ export function engineLines(argv, onLine) {
         },
     };
 }
+
+/**
+ * The command, at the lowest processor and disk priority where the tools for
+ * it are installed. The programs it starts get the same priority.
+ */
+export function lowPriority(argv) {
+    const nice = GLib.find_program_in_path('nice');
+    const ionice = GLib.find_program_in_path('ionice');
+    return [
+        ...nice ? [nice, '-n', '19'] : [],
+        // -t runs the command even where the disk priority cannot be set.
+        ...ionice ? [ionice, '-c', '3', '-t'] : [],
+        ...argv,
+    ];
+}
+
+/** One engine script serves streamed scans, confirmed cleanups and single program samples. */
+export function panelEngine(script, run = engineLines) {
+    const command = ['gjs', '-m', script];
+    return {
+        scan(background, onReport) {
+            const argv = [...command, 'scan', '--each'];
+            return run(background ? lowPriority(argv) : argv, onReport);
+        },
+        clean(ids, onProgress) {
+            return run([...command, 'clean', '--each', ...ids], onProgress);
+        },
+        programs() {
+            let sample;
+            const running = run([...command, 'programs'], value => {
+                sample = value;
+            });
+            const result = running.done.then(() => {
+                if (!sample)
+                    throw new Error('The engine returned no program readings');
+                return sample;
+            });
+            return {result, stop: () => running.stop()};
+        },
+    };
+}
