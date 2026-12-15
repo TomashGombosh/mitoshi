@@ -1,10 +1,10 @@
+import {systemCleaner} from '../../extension/engine/cleaners.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {output} from '../../extension/engine/adapters/run.js';
 import {systemTool} from '../../extension/engine/adapters/system.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {systemCleaner} from '../../extension/engine/cleaners/system.js';
 import {mayBePreselected} from '../../extension/engine/domain/finding.js';
 import {disabledSnaps, HELPER_PATH, HELPER_POLICY, helperProblem, helperResults, isArchivedJournal, listed, NOT_INSTALLED}
     from '../../extension/engine/domain/system.js';

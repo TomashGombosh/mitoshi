@@ -1,6 +1,3 @@
-import * as folders from '../adapters/folders.js';
-import {findingId} from '../adapters/identity.js';
-import {sizeBytes} from '../adapters/size.js';
 import {isNpmWriting} from '../domain/commands.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {isWithin} from '../domain/paths.js';
@@ -41,7 +38,7 @@ const CACHES = [
  * @param {() => string[]} dependencies.usedPaths
  * @param {() => string[][]} dependencies.processCommands
  */
-export function cacheCleaner({home, loadConfig, usedPaths, processCommands}) {
+export function cacheCleaner({folders, findingId, sizeBytes, home, loadConfig, usedPaths, processCommands}) {
     const located = new Map();
 
     function inspect(cache) {

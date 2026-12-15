@@ -1,8 +1,8 @@
+import {emulatorCleaner} from '../../extension/engine/cleaners.js';
 import GLib from 'gi://GLib';
 
 import {openPaths, processPaths} from '../../extension/engine/adapters/processes.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {emulatorCleaner} from '../../extension/engine/cleaners/emulators.js';
 import {withFolder, withProcess, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 

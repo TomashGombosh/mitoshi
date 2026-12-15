@@ -1,4 +1,3 @@
-import {findingId} from '../adapters/identity.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {madeOnThisComputer} from '../domain/image.js';
 
@@ -7,9 +6,8 @@ import {madeOnThisComputer} from '../domain/image.js';
  * their total is a size Podman can stand behind.
  *
  * @param {object} dependencies
- * @param {ReturnType<import('../adapters/podman.js').podmanTool>} dependencies.podman
  */
-export function imageCleaner({podman}) {
+export function imageCleaner({findingId, podman}) {
     function inspect() {
         const unused = podman.images().filter(image => image.containers === 0);
         if (unused.length === 0)

@@ -1,8 +1,8 @@
+import {worktreeCleaner} from '../../extension/engine/cleaners.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {processPaths} from '../../extension/engine/adapters/processes.js';
-import {worktreeCleaner} from '../../extension/engine/cleaners/worktrees.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {noPullRequests, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';

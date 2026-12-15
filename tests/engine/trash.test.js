@@ -1,10 +1,10 @@
+import {trashCleaner} from '../../extension/engine/cleaners.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {removePaths} from '../../extension/engine/adapters/folders.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {trashCleaner} from '../../extension/engine/cleaners/trash.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 

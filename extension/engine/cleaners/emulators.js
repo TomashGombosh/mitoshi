@@ -1,8 +1,3 @@
-import GLib from 'gi://GLib';
-
-import * as folders from '../adapters/folders.js';
-import {findingId} from '../adapters/identity.js';
-import {sizeBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {isWithin} from '../domain/paths.js';
 
@@ -16,7 +11,8 @@ const AVD_HOME = '.android/avd';
  * @param {() => {ignore: string[]}} dependencies.loadConfig
  * @param {() => string[]} dependencies.usedPaths
  */
-export function emulatorCleaner({home, loadConfig, usedPaths}) {
+export function emulatorCleaner({folders, findingId, sizeBytes, dirname,
+    home, loadConfig, usedPaths}) {
     const avdHome = `${home}/${AVD_HOME}`;
     const located = new Map();
 
@@ -32,7 +28,7 @@ export function emulatorCleaner({home, loadConfig, usedPaths}) {
             })
             // Only a folder of its own, directly here: one stored elsewhere is left alone.
             .filter(({folder}) => folder.endsWith('.avd') &&
-                GLib.path_get_dirname(folder) === avdHome && folders.isFolder(folder));
+                dirname(folder) === avdHome && folders.isFolder(folder));
         // Removing one of two that share a folder would take the other's data.
         return found.filter(one => found.every(other => other === one || other.folder !== one.folder));
     }
