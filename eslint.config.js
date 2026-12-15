@@ -14,6 +14,26 @@ const gjsGlobals = {
 
 const restrict = (patterns) => ({'no-restricted-imports': ['error', {patterns}]});
 
+const peer = /\.\/[\w-]+\.js/;
+const domain = /\.\.\/domain\/[\w-]+\.js/;
+const engineDomain = /\.\.\/engine\/domain\/[\w-]+\.js/;
+
+function allowOnly(...imports) {
+    const allowed = imports.map(pattern => pattern.source).join('|');
+    return {
+        ...restrict([{
+            regex: `^(?!(?:${allowed})$)`,
+            caseSensitive: true,
+            message: 'Keep dependencies inward. Inject platform operations from the entry point.',
+        }]),
+        // no-restricted-imports only checks static imports and re-exports.
+        'no-restricted-syntax': ['error', {
+            selector: 'ImportExpression',
+            message: 'Use static imports so ESLint can check the dependency direction.',
+        }],
+    };
+}
+
 export default [
     js.configs.recommended,
     {
@@ -38,11 +58,23 @@ export default [
         }]),
     },
     {
-        files: ['extension/engine/domain/**', 'extension/engine/app/**', 'extension/monitor/mood.js', 'extension/monitor/schedule.js',
-            'extension/panel/advice.js'],
-        rules: restrict([{
-            group: ['gi://*', 'resource://*', 'system'],
-            message: 'Rules and use cases stay independent of the platform.',
-        }]),
+        files: ['extension/engine/domain/**'],
+        rules: allowOnly(peer),
+    },
+    {
+        files: ['extension/engine/app/**', 'extension/engine/cleaners/**'],
+        rules: allowOnly(peer, domain),
+    },
+    {
+        files: ['extension/monitor/{meters,mood,schedule}.js'],
+        rules: allowOnly(/\.\/(meters|mood|schedule)\.js/, engineDomain),
+    },
+    {
+        files: ['extension/panel/advice.js'],
+        rules: allowOnly(engineDomain),
+    },
+    {
+        files: ['extension/panel/scanner.js'],
+        rules: allowOnly(/\.\/advice\.js/, engineDomain),
     },
 ];
