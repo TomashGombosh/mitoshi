@@ -39,8 +39,11 @@ export class Notices {
      * @param {object} reading
      */
     consider(previousPose, mood, reading) {
-        const state = this._state();
         const now = Math.floor(GLib.get_real_time() / 1e6);
+        // Only a transition into howl needs the persisted rate limit.
+        if (!shouldNotify(previousPose, mood.pose, null, now))
+            return;
+        const state = this._state();
         const last = Number.isFinite(state.howlNotifiedAt) ? state.howlNotifiedAt : null;
         if (!shouldNotify(previousPose, mood.pose, last, now))
             return;
