@@ -1,9 +1,3 @@
-import GLib from 'gi://GLib';
-
-import * as folders from '../adapters/folders.js';
-import * as git from '../adapters/git.js';
-import {findingId} from '../adapters/identity.js';
-import {sizeBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {LEFTOVER_NAMES, leftoverBlockers, restoreHint} from '../domain/leftover.js';
 import {isWithin} from '../domain/paths.js';
@@ -12,15 +6,15 @@ import {isWithin} from '../domain/paths.js';
 const RECENT_SECONDS = 24 * 60 * 60;
 
 /** The finding for a folder, or null when it is not a disposable leftover. */
-function inspect(path, {config, now, activity}) {
+function inspect(path, {folders, git, findingId, sizeBytes, basename, dirname}, {config, now, activity}) {
     if (!folders.isFolder(path) || !isWithin(path, config.projectFolders) ||
         // Neither inside an ignored folder, nor holding one.
         isWithin(path, config.ignore) || config.ignore.some(kept => isWithin(kept, [path])))
         return null;
 
-    const parent = GLib.path_get_dirname(path);
-    const name = GLib.path_get_basename(path);
-    const restore = restoreHint(name, GLib.path_get_basename(parent), folders.namesIn(parent));
+    const parent = dirname(path);
+    const name = basename(path);
+    const restore = restoreHint(name, basename(parent), folders.namesIn(parent));
     const checkout = restore && git.checkoutRoot(parent);
     // Git gives the real top folder, so a path through a link does not lie in it.
     if (!checkout || !isWithin(parent, [checkout]) || !git.isDisposable(parent, name))
@@ -33,11 +27,11 @@ function inspect(path, {config, now, activity}) {
 
     return createFinding({
         id: findingId('leftover', path),
-        label: `${GLib.path_get_basename(checkout)}: ${path.slice(checkout.length + 1)}`,
+        label: `${basename(checkout)}: ${path.slice(checkout.length + 1)}`,
         kind: Kind.REBUILDABLE,
         sizeBytes: size,
         effect: restore === 'build the project again' ? 'Build the project again to get it back.'
-            : `Run ${restore} in ${GLib.path_get_basename(checkout)} to get it back.`,
+            : `Run ${restore} in ${basename(checkout)} to get it back.`,
         blockers: leftoverBlockers({containsCheckout, recentlyChanged, inUse}),
         details: {path, checkout, restore},
     });
@@ -52,8 +46,10 @@ function inspect(path, {config, now, activity}) {
  * @param {() => string[]} dependencies.processPaths
  * @param {() => number} dependencies.now epoch seconds
  */
-export function leftoverCleaner({loadConfig, processPaths, now}) {
+export function leftoverCleaner({folders, git, findingId, sizeBytes, basename, dirname,
+    loadConfig, processPaths, now}) {
     const located = new Map();
+    const operations = {folders, git, findingId, sizeBytes, basename, dirname};
 
     const activity = (checkout, time, running = processPaths()) => ({
         recentlyChanged: folders.changedSince(checkout, time - RECENT_SECONDS),
@@ -96,7 +92,7 @@ export function leftoverCleaner({loadConfig, processPaths, now}) {
                         continue;
                     visited.add(path);
                     try {
-                        const finding = inspect(path, context);
+                        const finding = inspect(path, operations, context);
                         if (finding) {
                             located.set(finding.id, path);
                             findings.push(finding);
@@ -116,7 +112,7 @@ export function leftoverCleaner({loadConfig, processPaths, now}) {
             if (!folders.isFolder(path))
                 return skip('already removed');
 
-            const current = inspect(path, {config: loadConfig(), now, activity});
+            const current = inspect(path, operations, {config: loadConfig(), now, activity});
             if (!current)
                 return skip('no longer a folder that can be made again');
             if (current.blockers.length > 0)

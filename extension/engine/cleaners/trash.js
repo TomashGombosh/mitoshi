@@ -1,6 +1,3 @@
-import * as folders from '../adapters/folders.js';
-import {findingId} from '../adapters/identity.js';
-import {readableBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {isWithin} from '../domain/paths.js';
 
@@ -12,7 +9,7 @@ import {isWithin} from '../domain/paths.js';
  * @param {() => {ignore: string[]}} dependencies.loadConfig
  * @param {(paths: string[]) => void} [dependencies.removePaths]
  */
-export function trashCleaner({trash, loadConfig, removePaths = folders.removePaths}) {
+export function trashCleaner({folders, findingId, readableBytes, trash, loadConfig, removePaths = folders.removePaths}) {
     const files = `${trash}/files`;
     const records = `${trash}/info`;
 

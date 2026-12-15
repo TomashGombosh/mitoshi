@@ -1,6 +1,3 @@
-import {isFolder} from '../adapters/folders.js';
-import {findingId} from '../adapters/identity.js';
-import {folderSizes, readableBytes} from '../adapters/size.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {largeFolders, outermost, withinLevels, withoutFolders} from '../domain/large-folders.js';
 import {isWithin} from '../domain/paths.js';
@@ -18,7 +15,8 @@ const SHOWN_LEVELS = 2;
  * @param {string[]} dependencies.covered folders other cleaners already report
  * @param {number} [dependencies.thresholdBytes]
  */
-export function largeFolderCleaner({home, loadConfig, covered, thresholdBytes = THRESHOLD_BYTES}) {
+export function largeFolderCleaner({isFolder, findingId, folderSizes, readableBytes,
+    home, loadConfig, covered, thresholdBytes = THRESHOLD_BYTES}) {
     return {
         name: 'large folders',
         prefix: 'folder',

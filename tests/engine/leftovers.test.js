@@ -1,11 +1,10 @@
+import {leftoverCleaner, worktreeCleaner} from '../../extension/engine/cleaners.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {processPaths} from '../../extension/engine/adapters/processes.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {leftoverCleaner} from '../../extension/engine/cleaners/leftovers.js';
-import {worktreeCleaner} from '../../extension/engine/cleaners/worktrees.js';
 import {restoreHint} from '../../extension/engine/domain/leftover.js';
 import {noPullRequests, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';

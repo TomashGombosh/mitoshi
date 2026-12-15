@@ -1,4 +1,3 @@
-import {findingId} from '../adapters/identity.js';
 import {createFinding, Kind} from '../domain/finding.js';
 import {HELPER_DOWNLOAD, helperProblem, helperResults, KEEP_LOGS_SECONDS, listed, needsSetup}
     from '../domain/system.js';
@@ -12,10 +11,9 @@ const total = entries => entries.reduce((sum, entry) => sum + entry.sizeBytes, 0
  * with how to get it.
  *
  * @param {object} dependencies
- * @param {ReturnType<import('../adapters/system.js').systemTool>} dependencies.system
  * @param {() => number} dependencies.now seconds since 1970
  */
-export function systemCleaner({system, now}) {
+export function systemCleaner({findingId, system, now}) {
     function inspect() {
         const problem = helperProblem(system.installed());
         const blockers = problem === null ? [] : [problem];

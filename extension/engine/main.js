@@ -13,15 +13,11 @@ import {findRepositories} from './adapters/repositories.js';
 import {systemTool} from './adapters/system.js';
 import {clean} from './app/clean.js';
 import {scan} from './app/scan.js';
-import {cacheCleaner} from './cleaners/caches.js';
-import {emulatorCleaner} from './cleaners/emulators.js';
-import {imageCleaner} from './cleaners/images.js';
-import {largeFolderCleaner} from './cleaners/large-folders.js';
-import {leftoverCleaner} from './cleaners/leftovers.js';
-import {systemCleaner} from './cleaners/system.js';
-import {trashCleaner} from './cleaners/trash.js';
-import {volumeCleaner} from './cleaners/volumes.js';
-import {worktreeCleaner} from './cleaners/worktrees.js';
+import {
+    cacheCleaner, emulatorCleaner, imageCleaner,
+    largeFolderCleaner, leftoverCleaner, systemCleaner,
+    trashCleaner, volumeCleaner, worktreeCleaner,
+} from './cleaners.js';
 import {parseArguments} from './cli.js';
 import {busiestPrograms} from './domain/programs.js';
 import {suggestFolders} from './domain/suggest.js';

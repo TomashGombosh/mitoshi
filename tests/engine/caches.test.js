@@ -1,9 +1,9 @@
+import {cacheCleaner} from '../../extension/engine/cleaners.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {openPaths, processCommands, processPaths} from '../../extension/engine/adapters/processes.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {cacheCleaner} from '../../extension/engine/cleaners/caches.js';
 import {isNpmWriting} from '../../extension/engine/domain/commands.js';
 import {withFolder, withProcess, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';

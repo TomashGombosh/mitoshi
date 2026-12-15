@@ -1,13 +1,11 @@
-import {findingId} from '../adapters/identity.js';
 import {createFinding, Kind} from '../domain/finding.js';
 
 /**
  * The Podman volumes no container uses, each on its own: they hold data.
  *
  * @param {object} dependencies
- * @param {ReturnType<import('../adapters/podman.js').podmanTool>} dependencies.podman
  */
-export function volumeCleaner({podman}) {
+export function volumeCleaner({findingId, podman}) {
     const located = new Map();
 
     function inspect({name, folder, created}) {

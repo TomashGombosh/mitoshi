@@ -1,7 +1,7 @@
+import {largeFolderCleaner} from '../../extension/engine/cleaners.js';
 import GLib from 'gi://GLib';
 
 import {clean} from '../../extension/engine/app/clean.js';
-import {largeFolderCleaner} from '../../extension/engine/cleaners/large-folders.js';
 import {largeFolders, outermost, withinLevels, withoutFolders} from '../../extension/engine/domain/large-folders.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
