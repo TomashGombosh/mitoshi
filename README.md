@@ -98,6 +98,12 @@ gnome-extensions enable mitoshi-cleaner@tomashgombosh.github.io
 
 The link runs whichever branch is checked out. After changing the extension's code, log out and back in again.
 
+## Release testing
+
+Run `python3 scripts/package-extension.py` to build and verify the extension ZIP in
+`dist/`. Follow the [release checklist](docs/release.md) to test it in an isolated
+GNOME Shell session and review the separately packaged helper.
+
 ## Watching the computer
 
 Every 5 seconds the extension reads the processor, memory and the fullest of the home and root disks:
