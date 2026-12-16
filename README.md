@@ -139,6 +139,9 @@ Gemini or OpenRouter. Enter a model ID supported by your account and an API key,
 then choose **Save and enable**. This feature needs GNOME Keyring, libsecret
 (`gir1.2-secret-1`) and libsoup 3 (`gir1.2-soup-3.0`).
 
+OpenRouter starts with `openrouter/free`. To use a specific OpenRouter model,
+enter one that returns text through Chat Completions.
+
 In **Review cleanup**, choose **Explain** on one item. Read the request preview
 and choose **Send** only if you are comfortable sharing it. The provider receives
 the model, instructions and that item's category, shortened name, size and risk.

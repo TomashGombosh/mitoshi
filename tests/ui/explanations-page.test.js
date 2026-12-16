@@ -1,6 +1,7 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
+import {providers} from '../../extension/panel/explanations.js';
 import {explanationsPage} from '../../extension/prefs/explanations-page.js';
 import {assertEqual, test} from '../harness.js';
 
@@ -44,4 +45,37 @@ test('Explain saves a key separately, clears the entry and can be turned off', a
     assertEqual(events.at(-1), null);
     await click('Forget selected provider’s key');
     assertEqual(events.at(-1), 'Anthropic');
+});
+
+test('OpenRouter suggests a chat model and a mistargeted OpenRouter key stays out of the keyring', async () => {
+    const events = [];
+    const messages = [];
+    const saved = {provider: 'OpenAI', model: 'gpt-test'};
+    const page = explanationsPage({
+        load: () => saved,
+        save: settings => events.push(settings),
+        lookupKey: () => null,
+        storeKey: (name, key) => events.push([name, key]),
+        clearKey: () => {},
+        notify: message => messages.push(message),
+    });
+    const provider = find(page, widget => widget instanceof Adw.ComboRow);
+    const key = find(page, widget => widget instanceof Adw.PasswordEntryRow);
+    const model = find(page, widget => widget instanceof Adw.EntryRow && widget !== key);
+    const enable = find(page, widget => widget instanceof Gtk.Button && widget.label === 'Save and enable');
+    key.text = 'sk-or-v1-test-key';
+    enable.emit('clicked');
+    await null;
+    await null;
+    assertEqual(events, []);
+    assertEqual(messages.at(-1).includes('Select OpenRouter'), true);
+
+    provider.selected = Object.keys(providers).indexOf('OpenRouter');
+    assertEqual(model.text, 'openrouter/free');
+    assertEqual(key.text, '');
+    key.text = 'sk-or-v1-test-key';
+    enable.emit('clicked');
+    await null;
+    await null;
+    assertEqual(events, [['OpenRouter', 'sk-or-v1-test-key'], {provider: 'OpenRouter', model: 'openrouter/free'}]);
 });

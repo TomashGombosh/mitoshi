@@ -2,7 +2,7 @@ import GLib from 'gi://GLib';
 
 import {readSettings} from '../engine/adapters/settings-file.js';
 import {lookupKey} from '../engine/adapters/keyring.js';
-import {explain, preview} from './explanations.js';
+import {ExplanationError, explain, preview} from './explanations.js';
 
 function readChunk(stream, cancellable) {
     return new Promise((resolve, reject) => {
@@ -16,8 +16,17 @@ function readChunk(stream, cancellable) {
     });
 }
 
-// Limit the decoded response even when a provider omits Content-Length.
-export async function readResponse(stream, cancellable) {
+export async function readResponse(stream, cancellable, status = 200) {
+    if (status === 429)
+        throw new ExplanationError('The provider is rate limiting requests. Try again later.');
+    if (status === 401)
+        throw new ExplanationError('The provider rejected the API key. Check the saved key in Preferences.');
+    if (status === 400 || status === 404)
+        throw new ExplanationError('The provider rejected the request. Check that the model supports chat in Preferences.');
+    if (status !== 200)
+        throw new ExplanationError('The provider could not complete the request. Try again later.');
+
+    // Limit the decoded response even when a provider omits Content-Length.
     const buffer = new Uint8Array(128 * 1024);
     let offset = 0;
     for (;;) {
@@ -51,9 +60,8 @@ async function post(url, headers, body, cancellable) {
         });
     });
     try {
-        if (message.get_status() !== 200)
-            throw new Error('Provider request failed.');
-        return await readResponse(stream, cancellable);
+        // The integer property includes codes absent from the Soup.Status enum on some versions.
+        return await readResponse(stream, cancellable, message.status_code);
     } finally {
         stream.close_async(GLib.PRIORITY_DEFAULT, null, (source, result) => {
             try {

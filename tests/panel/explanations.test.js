@@ -96,10 +96,33 @@ test('a tool call without explanation text is rejected', async () => {
     }, new Gio.Cancellable()), /No explanation/);
 });
 
+test('an OpenRouter key saved under another provider is never transmitted', async () => {
+    let sent = false;
+    await assertFails(() => explain(review(settings), {
+        load: () => settings,
+        lookup: () => 'sk-or-v1-test-key',
+        post: () => { sent = true; },
+    }, new Gio.Cancellable()), /Select OpenRouter/);
+    assertEqual(sent, false);
+});
+
+test('an empty OpenRouter response at the token limit suggests a chat model', async () => {
+    const options = {provider: 'OpenRouter', model: 'nvidia/nemotron-3.5-lightning:free'};
+    await assertFails(() => explain(review(options), {
+        load: () => options,
+        lookup: () => 'sk-or-v1-test-key',
+        post: () => ({choices: [{finish_reason: 'length', message: {content: null}}]}),
+    }, new Gio.Cancellable()), /output limit.*openrouter\/free/);
+});
+
 test('provider responses are bounded and decode Unicode across chunks', async () => {
     const stream = value => Gio.MemoryInputStream.new_from_bytes(
         new GLib.Bytes(new TextEncoder().encode(JSON.stringify(value))));
     const message = 'x'.repeat(8190) + '🐺';
     assertEqual(await readResponse(stream(message), null), message);
     await assertFails(() => readResponse(stream('x'.repeat(131072)), null), /too large/);
+});
+
+test('rate-limit responses are handled without reading the provider body', async () => {
+    await assertFails(() => readResponse(null, null, 429), /rate limiting/);
 });

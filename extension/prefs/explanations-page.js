@@ -1,7 +1,8 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
-import {providers, validModel} from '../panel/explanations.js';
+import {checkKeyProvider, ExplanationError, OPENROUTER_DEFAULT_MODEL, providers, validModel}
+    from '../panel/explanations.js';
 
 export function explanationsPage({load, save, lookupKey, storeKey, clearKey, notify}) {
     const page = new Adw.PreferencesPage({title: 'Explain', icon_name: 'dialog-information-symbolic'});
@@ -36,8 +37,11 @@ export function explanationsPage({load, save, lookupKey, storeKey, clearKey, not
         status.title = saved ? `On · ${saved.provider}` : 'Off';
     }
     function select() {
+        const name = names[provider.selected];
+        const defaultModel = name === 'OpenRouter' ? OPENROUTER_DEFAULT_MODEL : '';
         key.text = '';
-        model.text = saved?.provider === names[provider.selected] ? saved.model : '';
+        model.title = defaultModel ? `Chat model ID (try ${defaultModel})` : 'Model ID from your provider';
+        model.text = saved?.provider === name ? saved.model : defaultModel;
     }
     provider.selected = Math.max(0, names.indexOf(saved?.provider));
     select();
@@ -49,8 +53,9 @@ export function explanationsPage({load, save, lookupKey, storeKey, clearKey, not
             group.sensitive = false;
             try {
                 await change(names[provider.selected]);
-            } catch {
-                notify('Could not update Explain. Check GNOME Keyring and your settings file.');
+            } catch (error) {
+                notify(error instanceof ExplanationError ? error.message :
+                    'Could not update Explain. Check GNOME Keyring and your settings file.');
             } finally {
                 group.sensitive = true;
                 refresh();
@@ -61,10 +66,12 @@ export function explanationsPage({load, save, lookupKey, storeKey, clearKey, not
     action(enable, async name => {
         const id = model.text.trim();
         const secret = key.text.trim();
-        if (!validModel(id) || (!secret && !await lookupKey(name, null))) {
+        const selectedKey = validModel(id) && (secret || await lookupKey(name, null));
+        if (!selectedKey) {
             notify('Enter a model ID and API key for this provider.');
             return;
         }
+        checkKeyProvider(name, selectedKey);
         if (secret) {
             if (!await storeKey(name, secret))
                 throw new Error('Key was not saved.');
