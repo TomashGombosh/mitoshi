@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 
+import {ExplanationError} from '../panel/explanations.js';
 import {previewItem, sendExplanation} from '../panel/provider.js';
 import {button, column, row, text} from './widgets.js';
 
@@ -38,9 +39,12 @@ export function explainButton(item, finding, check, preferences) {
             const answer = await sendExplanation(request, operation);
             if (!operation.is_cancelled())
                 message(`AI explanation · ${request.provider}\n${answer}`);
-        } catch {
-            if (!operation.is_cancelled())
-                message('No explanation available. Check your connection, provider, model and saved key.');
+        } catch (error) {
+            if (!operation.is_cancelled()) {
+                message(error instanceof ExplanationError ? error.message :
+                    'No explanation available. Check your connection, provider, model and saved key.');
+                box.add_child(button('Preferences', preferences));
+            }
         } finally {
             if (pending === operation)
                 pending = null;
