@@ -1,0 +1,303 @@
+/* global global */
+// Uses the installed extension inside a throwaway GNOME Shell: real key presses,
+// real scans and real removals, of files made here. scripts/test-extension.sh
+// passes this to the Shell as its automation script; it must never run in a
+// signed-in session.
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+import {output} from '../../extension/engine/adapters/run.js';
+import {fakePodman, withRepository, write} from '../fixture.js';
+import {assertEqual} from '../harness.js';
+
+const UUID = 'mitoshi-cleaner@tomashgombosh.github.io';
+const HOME = GLib.get_home_dir();
+const TRASH = `${GLib.get_user_data_dir()}/Trash`;
+
+const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
+const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+
+async function until(what, condition, seconds = 20) {
+    for (let waited = 0; waited < seconds * 10; waited++) {
+        const value = condition();
+        if (value)
+            return value;
+        await sleep(100);
+    }
+    throw new Error(`Waited ${seconds} seconds for ${what}`);
+}
+
+async function step(name, action) {
+    await action();
+    print(`ok   ${name}`);
+}
+
+// ----- What is on the screen -----
+
+const actorsIn = actor => [actor, ...actor.get_children().flatMap(actorsIn)];
+const menu = () => Main.panel.statusArea[UUID].menu;
+const shown = () => actorsIn(menu().actor).filter(actor => actor.mapped);
+const nameOf = actor => actor.label_actor?.text ?? actor.label;
+const texts = () => shown().filter(actor => actor instanceof St.Label).map(label => label.text);
+const says = text => texts().some(line => line.includes(text));
+const control = name => shown().find(actor => actor.can_focus && nameOf(actor) === name);
+const ticks = () => Object.fromEntries(shown()
+    .filter(actor => actor instanceof St.Button && actor.toggle_mode && actor.has_style_class_name('check-box'))
+    .map(box => [nameOf(box), box.checked]));
+// The item in the list that holds this text.
+const itemWith = text => shown().find(actor => actor.has_style_class_name?.('mitoshi-item') &&
+    actorsIn(actor).some(child => child instanceof St.Label && child.text === text));
+
+const isWolfPicture = actor => actor instanceof St.Icon && Boolean(actor.gicon?.file?.get_path().includes('/wolf/'));
+const wolves = () => Main.layoutManager.uiGroup.get_children()
+    .filter(actor => actor.get_children().some(isWolfPicture));
+
+// ----- The user's hands -----
+
+function virtualKeyboard() {
+    // GNOME 50 reaches the backend through the stage, GNOME 46 through Clutter.
+    const backend = global.stage.context?.get_backend?.() ?? Clutter.get_default_backend();
+    return backend.get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+}
+
+/** Presses a control as someone using only the keyboard would. */
+async function press(keyboard, name) {
+    const target = await until(`"${name}" to be ready`, () => {
+        const found = control(name);
+        return found?.reactive && found;
+    });
+    target.grab_key_focus();
+    for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+        keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Return, state);
+    await sleep(100);
+}
+
+/** Makes the other monitor the primary one, as Ubuntu's display settings do. */
+async function switchPrimaryMonitor() {
+    const name = 'org.gnome.Mutter.DisplayConfig';
+    const call = (method, parameters) => new Promise((resolve, reject) => {
+        Gio.DBus.session.call(name, '/org/gnome/Mutter/DisplayConfig', name, method, parameters, null,
+            Gio.DBusCallFlags.NONE, -1, null, (bus, answer) => {
+                try {
+                    resolve(bus.call_finish(answer).recursiveUnpack());
+                } catch (error) {
+                    reject(error);
+                }
+            });
+    });
+    const [serial, monitors, layout] = await call('GetCurrentState', null);
+    const modeOf = connector => monitors.find(([[other]]) => other === connector)[1]
+        .find(mode => mode.at(-1)['is-current'])[0];
+    const TEMPORARY = 1;
+    await call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', [serial, TEMPORARY,
+        layout.map(([x, y, scale, transform, primary, [[connector]]]) =>
+            [x, y, scale, transform, !primary, [[connector, modeOf(connector), {}]]]), {}]));
+}
+
+// ----- The extension -----
+
+const stateIs = state => Main.extensionManager.lookup(UUID)?.state === state;
+
+async function turnOn() {
+    Main.extensionManager.enableExtension(UUID);
+    await until('Mitoshi to turn on', () => stateIs(ExtensionState.ACTIVE));
+}
+
+async function openMenu() {
+    menu().open();
+    await until('the menu to open', () => shown().length > 0);
+}
+
+const scanned = () => until('the scan to finish', () => says('Checked just now'));
+const listed = () => until('the list of items', () => says('Review cleanup') && Object.keys(ticks()).length > 0);
+
+// Engines the panel started, and the ones those started.
+function engines() {
+    const script = `${Main.extensionManager.lookup(UUID).path}/engine/main.js`;
+    return output(['ps', '-eo', 'args']).split('\n').filter(line => line.includes(script));
+}
+
+const scanning = () => engines().some(line => line.includes('scan --each'));
+
+async function assertGone() {
+    assertEqual([Main.panel.statusArea[UUID] === undefined, wolves().length], [true, 0]);
+    await until('the scan to stop', () => !scanning(), 1);
+    // A check it had started only reads, and ends by itself.
+    await until('every engine to end', () => engines().length === 0);
+}
+
+/** Things to find: some to remove, some to keep, some locked. */
+function fillHome({root, projects, app, addMergedWorktree}) {
+    write(`${HOME}/.npm/_cacache/content`, 'npm'.repeat(5000));
+    write(`${HOME}/.gradle/caches/content`, 'gradle'.repeat(5000));
+    write(`${TRASH}/files/old.txt`, 'old'.repeat(5000));
+    write(`${TRASH}/info/old.txt.trashinfo`, '[Trash Info]');
+
+    write(`${app}/.git/info/exclude`, 'node_modules\n.env.local\n');
+    write(`${app}/package.json`, '{}');
+    write(`${app}/node_modules/module/index.js`, 'module');
+    const worktree = addMergedWorktree('fix');
+    write(`${worktree}/.env.local`, 'SECRET=stand-in');
+    write(`${GLib.get_user_config_dir()}/mitoshi-cleaner/config.json`,
+        JSON.stringify({projectFolders: [projects], backgroundScans: false}));
+
+    // Stand-ins, so nothing outside the throwaway folders is asked about, let alone removed.
+    fakePodman(`${root}/bin`);
+    write(`${root}/bin/snap`, '#!/bin/sh\nif [ -e "$(dirname "$0")/slow" ]; then sleep 5; fi\necho "Name  Version  Rev  Tracking  Publisher  Notes"\n');
+    write(`${root}/bin/gh`, '#!/bin/sh\nexit 1\n');
+    output(['chmod', '755', `${root}/bin/snap`, `${root}/bin/gh`]);
+    write(`${root}/system/var/cache/apt/archives/stand-in_1.0_all.deb`, 'package');
+    GLib.setenv('PATH', `${root}/bin:${GLib.getenv('PATH')}`, true);
+    GLib.setenv('MITOSHI_SYSTEM_ROOT', `${root}/system`, true);
+    return worktree;
+}
+
+const usePanel = () => withRepository(async repo => {
+    const worktree = fillHome(repo);
+    const keyboard = virtualKeyboard();
+    const removable = [`${HOME}/.npm/_cacache`, `${TRASH}/files/old.txt`, worktree];
+    const kept = [`${HOME}/.gradle/caches/content`, `${repo.app}/node_modules/module/index.js`];
+
+    await step('one wolf and one top-bar menu appear', async () => {
+        await turnOn();
+        assertEqual([wolves().length, Boolean(Main.panel.statusArea[UUID])], [1, true]);
+    });
+
+    await step('clicks on the wolf reach what is behind him', async () => {
+        const [wolf] = wolves();
+        await until('the wolf to be drawn', () => wolf.get_transformed_size()[0] > 0);
+        const [x, y] = wolf.get_transformed_position();
+        const [width, height] = wolf.get_transformed_size();
+        const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x + width / 2, y + height / 2);
+        assertEqual(wolf.contains(hit), false);
+    });
+
+    await step('the wolf follows the primary monitor', async () => {
+        const [wolf] = wolves();
+        const before = Main.layoutManager.primaryIndex;
+        const stands = () => {
+            const {x, y, width, height} = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+            return wolf.x + wolf.width === x + width && wolf.y + wolf.height === y + height;
+        };
+        assertEqual(stands(), true);
+        await switchPrimaryMonitor();
+        await until('the primary monitor to change', () => Main.layoutManager.primaryIndex !== before);
+        await until('the wolf to follow', stands);
+    });
+
+    await step('opening the menu scans, and permanent or locked items start unticked', async () => {
+        await openMenu();
+        await scanned();
+        await press(keyboard, 'Review advice');
+        await listed();
+        assertEqual(ticks(), {'app: fix': false, 'Gradle cache': true, 'npm cache': true, 'Trash (1 item)': false});
+        for (const locked of ['app: node_modules', 'Downloaded package files (1)']) {
+            const lines = actorsIn(itemWith(locked)).filter(actor => actor instanceof St.Label).map(({text}) => text);
+            assertEqual([locked, lines.some(line => line.startsWith('Locked · '))], [locked, true]);
+        }
+    });
+
+    await step('without the helper, the panel says how to get it', () =>
+        assertEqual([says('Set up the optional helper'), Boolean(control('Get the helper'))], [true, true]));
+
+    await step('Explain starts off and sends nothing', async () => {
+        await press(keyboard, 'Explain');
+        await until('the Explain note', () => says('AI explanations are off.'));
+        assertEqual(control('Send') === undefined, true);
+    });
+
+    await step('leaving the confirmation removes nothing', async () => {
+        for (const name of ['Gradle cache', 'app: fix', 'Trash (1 item)'])
+            await press(keyboard, name);
+        await press(keyboard, 'Submit');
+        await until('the confirmation', () => says('Confirm removal'));
+        assertEqual(['app: fix', 'npm cache', 'Trash (1 item)', '.env.local', 'Permanent removal'].filter(text => !says(text)), []);
+        assertEqual(says('Gradle cache'), false);
+        await press(keyboard, 'Back');
+        await listed();
+        assertEqual(ticks(), {'app: fix': true, 'Gradle cache': false, 'npm cache': true, 'Trash (1 item)': true});
+        assertEqual([...removable, ...kept].filter(path => !exists(path)), []);
+    });
+
+    await step('confirming removes exactly the ticked items', async () => {
+        await press(keyboard, 'Submit');
+        const remove = await until('the Remove button', () => shown().find(actor => nameOf(actor)?.startsWith('Remove ')));
+        await press(keyboard, nameOf(remove));
+        await until('the cleanup to finish', () => says('Cleanup finished.'));
+        assertEqual(says('Skipped'), false);
+        assertEqual(removable.filter(exists), []);
+        assertEqual(kept.filter(path => !exists(path)), []);
+        // The checkout goes; its branch stays.
+        assertEqual(repo.git(repo.app, 'branch', '--list', 'fix', '--format=%(refname:short)'), 'fix');
+    });
+
+    await step('light and dark styles both apply', async () => {
+        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        await press(keyboard, 'Done');
+        await scanned();
+        const colour = () => shown().find(actor => actor.has_style_class_name?.('mitoshi-card'))
+            .get_theme_node().get_background_color().to_string();
+        // The Shell is dark unless the user asks for light.
+        const dark = colour();
+        settings.set_string('color-scheme', 'prefer-light');
+        await until('the light style', () => colour() !== dark);
+        settings.set_string('color-scheme', 'prefer-dark');
+        await until('the dark style', () => colour() === dark);
+    });
+
+    await step('Preferences opens its window', async () => {
+        await press(keyboard, 'Preferences');
+        const window = await until('the preferences window', () => global.get_window_actors()
+            .map(actor => actor.meta_window).find(({title}) => title === 'Mitoshi Cleaner'));
+        window.delete(global.get_current_time());
+        await until('the preferences window to close', () => global.get_window_actors().length === 0);
+    });
+
+    await step('locking during a scan stops it, and unlocking brings back one wolf', async () => {
+        await openMenu();
+        await press(keyboard, 'Review advice');
+        write(`${repo.root}/bin/slow`, '');
+        await press(keyboard, 'Check again');
+        await until('the scan to start', scanning);
+        // What the lock screen does to extensions.
+        Main.sessionMode.pushMode('unlock-dialog');
+        await until('Mitoshi to turn off', () => stateIs(ExtensionState.INACTIVE));
+        await assertGone();
+        Main.sessionMode.popMode('unlock-dialog');
+        await until('Mitoshi to turn on', () => stateIs(ExtensionState.ACTIVE));
+        assertEqual(wolves().length, 1);
+    });
+
+    await step('turning off leaves nothing behind', async () => {
+        Main.extensionManager.disableExtension(UUID);
+        await until('Mitoshi to turn off', () => stateIs(ExtensionState.INACTIVE));
+        await assertGone();
+    });
+});
+
+/** The Shell calls this while it starts. */
+export async function init() {
+    try {
+        if (!GLib.getenv('MITOSHI_THROWAWAY_SHELL'))
+            throw new Error('Run this through scripts/test-extension.sh, never in a signed-in session');
+        await until('the Shell to start', () => !Main.layoutManager._startingUp);
+        await usePanel();
+        global.context.terminate();
+    } catch (error) {
+        print(`FAIL ${error.message}\n${error.stack}`);
+        Meta.exit(Meta.ExitCode.ERROR);
+    }
+}
+
+// The Shell wants this too, and ends when it is done. GNOME 50 may finish starting
+// before it listens for that, and then never calls it, so `init` does the work.
+export const run = () => new Promise(() => {});

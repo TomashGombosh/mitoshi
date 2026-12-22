@@ -1,5 +1,11 @@
 # Mitoshi release checklist
 
+GNOME Extensions rejected version 1 on 15 December 2026: the reviewer considered the
+code AI-generated ([review 80031](https://extensions.gnome.org/review/80031)).
+Submit again only after the maintainer's own review in
+[#50](https://github.com/TomashGombosh/mitoshi/issues/50) and the findings of the safety audit in
+[#53](https://github.com/TomashGombosh/mitoshi/issues/53) are closed.
+
 ## Build the candidate
 
 Use a clean checkout of the reviewed commit. Install Git, Python 3, GJS,
@@ -22,23 +28,33 @@ compatibility. The repository and support links use
 ## Test both desktops
 
 Run the matching command on each Ubuntu installation as a regular user.
-The script starts a separate headless Shell with temporary settings and a
-private session bus. It checks the bundled engine and enables and disables
-the extension twice, allowing a meter refresh in each cycle.
+CI runs both on every pull request. The script starts separate headless Shells
+with a temporary home and a private session bus. It checks the bundled engine and
+enables and disables the extension twice, allowing a meter refresh in each cycle.
 
 | Ubuntu | Command |
 |---|---|
 | 24.04 LTS | `scripts/test-extension.sh 46 "$archive"` |
 | 26.04 LTS | `scripts/test-extension.sh 50 "$archive"` |
 
-Record the commit, OS, Shell version and ZIP hash. Before submitting, use
-disposable desktop accounts on both versions for the interactive checks.
+It then uses the panel with key presses, on files it makes itself, and prints a
+line for each check:
 
-- [ ] Open the menu, change monitors, switch light and dark styles, and check click-through on the wolf.
-- [ ] Choose a temporary project folder, scan it, lock and unlock during a scan, then check for duplicate actors and errors.
-- [ ] Confirm permanent items start unchecked. Cancel confirmation, then test removal only on disposable fixtures.
-- [ ] Check the missing-helper hint and cancel a password prompt with the helper installed.
-- [ ] Verify Explain starts off. Inspect the preview with dummy data and cancel without sending.
+- The wolf lets clicks through and follows the primary monitor. Light and dark styles both apply.
+- Permanent and locked items start unticked. Leaving the confirmation removes nothing,
+  and confirming removes only the ticked items. A removed worktree's branch stays.
+- The panel says how to get the missing helper. Explain starts off.
+- Preferences opens. Locking stops a scan, unlocking brings back one wolf, and turning
+  the extension off leaves nothing behind.
+
+Record the commit, OS, Shell version and ZIP hash. A headless Shell has no screen, lock
+screen, password prompt or keyring. Before submitting, check these by hand from
+disposable desktop accounts on both versions:
+
+- [ ] Look at the wolf, menu and every panel screen in light and dark styles, and on a second monitor with another scale.
+- [ ] Choose a temporary project folder in Preferences and scan it. Lock and unlock the real screen during a scan, then check the log for errors.
+- [ ] With the helper installed, cancel its password prompt and check that nothing was removed.
+- [ ] Turn on Explain, inspect the preview with dummy data and cancel without sending.
 
 ## Reviewer notes
 
