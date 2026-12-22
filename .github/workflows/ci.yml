@@ -74,7 +74,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends gnome-shell gjs dbus-daemon \
             libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core unzip
-      - name: Check the ZIP and exercise two enable and disable cycles
+      - name: Check the ZIP, turn the extension on and off, and use its panel
         run: |
           archive=$(python3 scripts/package-extension.py)
           sha256sum "$archive"

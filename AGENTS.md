@@ -27,6 +27,8 @@ Follow `.editorconfig`. Use UTF-8, LF, a final newline, and four spaces for Java
 
 Place GJS tests in `tests/<suite>/*.test.js` using `tests/harness.js`. Run `npm test` for core suites or `gjs -m tests/run.js engine` for one suite. Run `npm run test:ui` for preferences and `node --test tests/motion.test.mjs` for motion.
 
+`tests/shell/panel.js` uses the packaged extension's panel in a headless GNOME Shell. Run it only through `scripts/test-extension.sh`, as `docs/release.md` describes.
+
 Test removal safeguards with temporary fixtures and stand-ins. Never run tests as root. CI has no numeric coverage threshold.
 
 ## Commits and Pull Requests

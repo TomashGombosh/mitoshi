@@ -10,6 +10,7 @@ if [[ $version != "GNOME Shell ${1:?Expected Shell major version}."* ]]; then
 fi
 
 archive=${2:?Usage: scripts/test-extension.sh SHELL_MAJOR ARCHIVE}
+panel_test=$(cd "$(dirname "$0")/../tests/shell" && pwd)/panel.js
 uuid=mitoshi-cleaner@tomashgombosh.github.io
 export uuid
 sandbox=$(mktemp -d)
@@ -61,6 +62,18 @@ then
     cat "$HOME/shell.log" >&2
     exit 1
 fi
-if grep -Ei 'JS ERROR.*mitoshi|mitoshi.*(error|critical)|/mitoshi-cleaner@.*\.js:' "$HOME/shell.log"; then
+
+# Use the panel in a second Shell, on files the test makes in this temporary home.
+if ! MITOSHI_THROWAWAY_SHELL=1 timeout 75 dbus-run-session -- gnome-shell --headless --wayland --no-x11 \
+    --virtual-monitor 1280x800 --virtual-monitor 1600x900 --automation-script "$panel_test" > "$HOME/panel.log" 2>&1
+then
+    cat "$HOME/panel.log" >&2
+    echo 'The panel test failed:' >&2
+    grep -E '^(ok |FAIL)' "$HOME/panel.log" >&2
+    exit 1
+fi
+grep '^ok ' "$HOME/panel.log"
+
+if grep -Ei 'JS ERROR.*mitoshi|mitoshi.*(error|critical)|/mitoshi-cleaner@.*\.js:' "$HOME/shell.log" "$HOME/panel.log"; then
     exit 1
 fi
