@@ -13,9 +13,11 @@ Edit the JSON and run `node docs/build-tokens.mjs` from the repository root. Run
 | Surface / raised | #F5F5F5 / #FFFFFF | #272729 / #37373B |
 | Text / muted | #202124 / #55575D | #FAFAFA / #CBCBCF |
 | Focus | #125EB3 | #9DCBFF |
-| ✓ Safe | #176340 | #80E5B5 |
-| ↻ Needs rebuilding | #864700 | #FFCA81 |
-| ! Permanent | #AC2230 | #FF9B9E |
+| Safe | #176340 | #80E5B5 |
+| Needs rebuilding | #864700 | #FFCA81 |
+| Permanent | #AC2230 | #FF9B9E |
+
+Each risk has a system icon beside its name, in the same colour: `object-select-symbolic`, `view-refresh-symbolic`, `dialog-warning-symbolic` and, for manual review, `folder-open-symbolic`. The web sample shows text symbols in their place.
 
 Use Ubuntu or Cantarell with a system fallback. Body 14 px regular, supporting copy 13 px regular, row names 14 px semibold and headings 17 px bold. Use 1.45 line spacing and tabular numerals for amounts. Respect larger system text. Use a 4 px spacing unit, 8 px between controls, 12 px row padding, 16 px outer padding and 24 px between sections. Radius is 10 px for controls, 14 px for cards and 22 px for panels.
 

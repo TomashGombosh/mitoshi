@@ -50,17 +50,61 @@ Update the table and those examples together when changing a dependency rule.
 
 ## GNOME review notes
 
-The Shell uses asynchronous GIO for settings, meter readings, saved scan results
-and the notification rate-limit file. The engine and GTK preferences still use
-synchronous configuration reads in their own processes. Disabling the extension
-cancels pending checks, meter reads and notification work, and destroys the panel
-icon before its parent button.
+The Shell uses asynchronous GIO for settings, meter readings, saved scan results,
+the notification rate-limit file and opening links and folders. The engine and GTK
+preferences still use synchronous configuration reads in their own processes.
 
-The extension and preferences launch `engine/main.js` with `gjs -m`.
-That standalone entry point imports the bundled cleaners and adapters. Shexli's
-import check starts with `extension.js` and `prefs.js`, so it can list modules
-that are only loaded by the subprocess. The bundle needs those modules for scans
-and cleanup.
+Each class releases what it creates in its own `destroy()`: timers first, then
+signals, then actors. Pending reads are cancelled rather than checked against an
+"enabled" flag. Two things outlive `disable()` on purpose: a cleanup that has
+started, in its own process, and a write to the saved scan.
+
+Three entry points load every JavaScript file in the ZIP:
+
+| Entry point | Process | Loads |
+|---|---|---|
+| `extension.js` | GNOME Shell | `monitor/`, `panel/`, `ui/`, `wolf/` and a few engine files for settings, saved state, the keyring and finding types |
+| `prefs.js` | Preferences | `prefs/`, the provider list and schedule, and the engine files for settings, folders and the keyring |
+| `engine/main.js` | `gjs -m`, started by the other two | Everything else in `engine/` |
+
+`panel/engine.js` starts the engine for scans, cleanups and program readings, and
+`prefs/system.js` starts it for folder suggestions. Shexli's import check begins at
+`extension.js` and `prefs.js`, so it reports the files that only the engine loads
+(EGO-P-007). All 20 that it listed for version 1 are among them: ten in
+`engine/adapters/`, two in `engine/app/` and eight in `engine/cleaners/`. The engine
+needs each one. `tests/architecture.test.mjs` fails if a shipped file is loaded by
+none of the three, or if the Shell loads a cleaner.
+
+## Follow and debug a flow
+
+Read the Shell's log with `journalctl -f -o cat /usr/bin/gnome-shell` and the
+preferences' with `journalctl -f -o cat /usr/bin/gjs`. The engine prints JSON and
+can be run without the Shell.
+
+**Enable and disable.** `extension.js` creates everything in `enable()` and releases
+it in `disable()`, just below. GNOME also calls both when the screen is locked and
+unlocked. Run `gnome-extensions disable` and `enable` with the extension's UUID and
+watch the log.
+
+**Scan.** `Panel._opened()` or `BackgroundScans.check()` calls `Scanner.scan()`.
+`engineLines()` in `panel/engine.js` starts `scan --each` and passes on each line it
+prints. In the engine, `scanEachLine()` starts one process for each cleaner in
+`engine/cleaners/`. Each line reaches `Advice.add()`, then `Panel._changed()` draws the
+list. To see the same lines, run `gjs -m extension/engine/main.js scan --each`. Add a
+kind instead of `--each`, such as `scan cache`, to run one cleaner.
+
+**Confirm and remove.** `Panel._confirmScreen()` lists the ticked items. Its Remove
+button calls `Panel._clean()`, which forgets the saved scan and starts
+`clean --each` with item IDs. `engine/app/clean.js` scans again, skips IDs that no
+longer match, and calls the cleaner's `remove()`, which checks the item once more.
+To debug it, run `gjs -m extension/engine/main.js clean --each <id>` with an ID from a
+scan. This removes the item, so use a disposable account.
+
+**Explain.** `explainButton()` in `ui/explanation.js` calls `previewItem()`, which
+builds the request in `panel/explanations.js` and shows it. Only Send calls
+`sendExplanation()`, which reads the key and posts that same body from
+`panel/provider.js`. Closing the menu cancels it. Run `gjs -m tests/run.js panel` to
+follow it with stand-in providers.
 
 ## Components
 
@@ -83,7 +127,8 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
   cleaning or scanning, on battery, in power saver, or when turned off in the preferences (`backgroundScans` in the
   settings file). It runs at the lowest processor and disk priority (`nice`, `ionice`), and it only scans.
 - The last scan is kept in `~/.cache/mitoshi-cleaner/last-scan.json`, readable only by its owner, because GNOME turns
-  extensions off while the screen is locked. The panel shows it straight away. A cleanup deletes it.
+  extensions off while the screen is locked. The panel shows it straight away. Starting a
+  cleanup deletes it, so unlocking in the middle of one cannot bring back items that are gone.
 - The panel follows a cleanup line by line (`clean --each`). Closing the menu or turning the extension off never stops
   a cleanup half way: a worktree could be left half removed.
 - Without the helper installed, its items show how to install it. Everything else works.

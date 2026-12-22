@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readdirSync, readFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {ESLint} from 'eslint';
 
@@ -47,4 +49,28 @@ test('inward dependencies and platform bindings remain available', async () => {
         ['prefs.js', 'gi://Gtk'],
     ])
         await check(file, `import '${dependency}';`, []);
+});
+
+// The files that `entry`, a path below extension/, loads into its process.
+function loadedBy(entry) {
+    const files = new Set([entry]);
+    for (const file of files) {
+        for (const [, path] of readFileSync(join('extension', file), 'utf8').matchAll(/from\s+'(\.[^']+)'/g))
+            files.add(join(dirname(file), path));
+    }
+    return files;
+}
+
+test('each shipped file runs in the Shell, in preferences or in the engine', () => {
+    const used = ['extension.js', 'prefs.js', 'engine/main.js'].flatMap(entry => [...loadedBy(entry)]);
+    const shipped = readdirSync('extension', {recursive: true}).filter(file => file.endsWith('.js'));
+
+    assert.deepEqual(shipped.filter(file => !used.includes(file)), []);
+});
+
+test('the Shell never loads the cleaners, and preferences never load the panel or the wolf', () => {
+    const loads = (entry, folder) => [...loadedBy(entry)].filter(file => file.startsWith(folder));
+
+    assert.deepEqual(['engine/app/', 'engine/cleaners'].flatMap(folder => loads('extension.js', folder)), []);
+    assert.deepEqual(['ui/', 'wolf/'].flatMap(folder => loads('prefs.js', folder)), []);
 });

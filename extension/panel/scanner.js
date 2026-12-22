@@ -11,7 +11,7 @@ export class Scanner {
      * @param {object} options
      * @param {object} options.engine starts a scan and streams reports
      * @param {{load: () => Promise<object|null>, save: (snapshot: object) => void,
-     *     clear: () => void}} options.store
+     *     clear: () => void, destroy: () => void}} options.store the scanner's own
      * @param {() => number} [options.now] wall-clock seconds
      */
     constructor({engine, store, now = wallClock}) {
@@ -22,10 +22,9 @@ export class Scanner {
         this._running = null;
         this._watchers = [];
         this._newer = false;
-        this._destroyed = false;
         this.loaded = store.load().then(snapshot => {
             // A scan or a cleanup since then knows better.
-            if (snapshot === null || this._newer || this._destroyed)
+            if (snapshot === null || this._newer)
                 return;
             this.advice.restore(snapshot);
             this._changed();
@@ -47,8 +46,6 @@ export class Scanner {
      * @param {{background?: boolean}} [options] a background scan runs at the lowest priority
      */
     scan({background = false} = {}) {
-        if (this._destroyed)
-            return;
         this.stop();
         this._newer = true;
         this.advice.start();
@@ -81,7 +78,7 @@ export class Scanner {
         this.advice.stop();
     }
 
-    /** Forgets the advice, after a cleanup made it out of date. */
+    /** Forgets the advice, also the saved one, as a cleanup makes it out of date. */
     forget() {
         this.stop();
         this._newer = true;
@@ -91,9 +88,9 @@ export class Scanner {
     }
 
     destroy() {
-        this._destroyed = true;
-        this._watchers = [];
         this.stop();
+        this._store.destroy();
+        this._watchers = [];
     }
 
     _changed() {

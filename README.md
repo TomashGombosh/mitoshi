@@ -122,11 +122,11 @@ Open Mitoshi's top-bar menu. The panel checks for files to clean each time it op
 minutes, and fills the list as each check finishes. **Review advice** lists every item with its size, what removing it
 means and its risk:
 
-- **✓ Safe**: download caches and downloaded package files, which come back by themselves.
-- **↻ Needs rebuilding**: dependency and build folders, and Podman images that can be downloaded again.
-- **! Permanent**: worktrees, volumes, emulators, the Trash, Podman images built on this computer, old snap versions
+- **Safe**: download caches and downloaded package files, which come back by themselves.
+- **Needs rebuilding**: dependency and build folders, and Podman images that can be downloaded again.
+- **Permanent**: worktrees, volumes, emulators, the Trash, Podman images built on this computer, old snap versions
   and old system logs. These never start ticked.
-- **↗ Manual review**: large folders. Mitoshi only opens them for you.
+- **Manual review**: large folders. Mitoshi only opens them for you.
 
 Locked items say why and cannot be ticked. **Submit** shows exactly what will go, including the ignored files inside a
 worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a

@@ -51,11 +51,16 @@ export class Panel {
         this._readings = 0;
         this._reading = null;
         this._mood = {pose: 'watch', reasons: []};
+        this._programs = null;
+        this._programsTimer = 0;
+        this._cleaning = null;
+        this._result = null;
+        this._playTimer = 0;
 
         this.actor = column({style_class: 'mitoshi-panel'});
-        const section = new PopupMenu.PopupMenuSection();
-        section.actor.add_child(this.actor);
-        menu.addMenuItem(section);
+        this._section = new PopupMenu.PopupMenuSection();
+        this._section.actor.add_child(this.actor);
+        menu.addMenuItem(this._section);
 
         this._buildOverview();
         this._screenBox = column({style_class: 'mitoshi-screen', visible: false});
@@ -254,8 +259,6 @@ export class Panel {
     }
 
     _changed() {
-        if (this._destroyed)
-            return;
         this._refreshOverview();
         if (this._screen !== 'advice' || !this._menu.isOpen)
             return;
@@ -265,8 +268,7 @@ export class Panel {
     }
 
     _adjustment() {
-        const scroll = this._screenBox.get_children().find(child => child instanceof St.ScrollView);
-        return scroll ? scroll.vadjustment ?? scroll.vscroll.adjustment : null;
+        return this._screenBox.get_children().find(child => child instanceof St.ScrollView)?.vadjustment;
     }
 
     _choosePreferences() {
@@ -415,8 +417,11 @@ export class Panel {
 
         const risk = riskOf(finding, check);
         const bottom = row();
-        bottom.add_child(new St.Label({text: RISKS[risk], style_class: `mitoshi-tag mitoshi-tag-${risk}`,
-            x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        const tag = row({style_class: `mitoshi-tag mitoshi-tag-${risk}`,
+            x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        tag.add_child(new St.Icon({icon_name: RISKS[risk].icon}));
+        tag.add_child(new St.Label({text: RISKS[risk].label, y_align: Clutter.ActorAlign.CENTER}));
+        bottom.add_child(tag);
         if (risk === 'manual' && finding.details?.path)
             bottom.add_child(button('Open folder', () => this._openFolder(finding.details.path)));
         item.add_child(bottom);
@@ -443,11 +448,13 @@ export class Panel {
 
     _openUri(uri) {
         this._menu.close();
-        try {
-            Gio.AppInfo.launch_default_for_uri(uri, null);
-        } catch (error) {
-            logError(error, `Mitoshi could not open ${uri}`);
-        }
+        Gio.AppInfo.launch_default_for_uri_async(uri, null, null, (_source, answer) => {
+            try {
+                Gio.AppInfo.launch_default_for_uri_finish(answer);
+            } catch (error) {
+                logError(error, `Mitoshi could not open ${uri}`);
+            }
+        });
     }
 
     // ----- Confirmation, cleaning and the result -----
@@ -489,36 +496,51 @@ export class Panel {
     }
 
     _clean(selection) {
-        this._scanner.stop();
         const cleaning = new Cleaning(selection);
         this._cleaning = cleaning;
+        // Forgotten now, not when the cleanup ends: the screen may be locked before
+        // that, and unlocking would bring back items that are gone.
+        this._scanner.forget();
         this._setPose('patrol');
         this._show('cleaning');
         const running = this._engine.clean(selection.map(({id}) => id),
             line => {
                 cleaning.add(line);
-                if (!this._destroyed && this._screen === 'cleaning')
+                if (this._cleaning === cleaning)
                     this._progress();
             });
         running.done.then(() => null, error => error.message).then(failure => {
-            // What was cleaned is gone, also from the saved scan: the next look scans again.
-            this._scanner.forget();
-            if (this._destroyed)
+            // Turned off since: the engine finished on its own.
+            if (this._cleaning !== cleaning)
                 return;
             this._cleaning = null;
             this._result = {result: cleaning.result, failure};
-            this._setPose(failure ? null : 'play');
-            this._playTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PLAY_SECONDS, () => {
-                this._playTimer = 0;
+            if (failure)
                 this._setPose(null);
-                return GLib.SOURCE_REMOVE;
-            });
+            else
+                this._play();
             this._show('result');
         });
     }
 
+    _play() {
+        this._stopPlaying();
+        this._setPose('play');
+        this._playTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PLAY_SECONDS, () => {
+            this._playTimer = 0;
+            this._setPose(null);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stopPlaying() {
+        if (this._playTimer)
+            GLib.Source.remove(this._playTimer);
+        this._playTimer = 0;
+    }
+
     _cleaningScreen(box) {
-        this._heading(box, 'Cleaning', this._cleaning?.asksPassword
+        this._heading(box, 'Cleaning', this._cleaning.asksPassword
             ? 'Each item is checked again just before it is removed. Give your password when asked.'
             : 'Each item is checked again just before it is removed.', 'patrol');
         const card = column({style_class: 'mitoshi-card'});
@@ -531,8 +553,6 @@ export class Panel {
     }
 
     _progress() {
-        if (!this._cleaning)
-            return;
         this._status.text = this._cleaning.status;
         this._bar.set(this._cleaning.fraction);
     }
@@ -573,9 +593,7 @@ export class Panel {
     }
 
     _done() {
-        if (this._playTimer)
-            GLib.Source.remove(this._playTimer);
-        this._playTimer = 0;
+        this._stopPlaying();
         this._setPose(null);
         this._result = null;
         this._show('overview');
@@ -583,14 +601,12 @@ export class Panel {
     }
 
     destroy() {
-        this._destroyed = true;
-        this._menu.disconnect(this._openId);
         this._stopPrograms();
+        this._stopPlaying();
+        this._menu.disconnect(this._openId);
         // A cleanup that has started is left to finish: stopping it half way
         // could leave a worktree half removed.
         this._cleaning = null;
-        if (this._playTimer)
-            GLib.Source.remove(this._playTimer);
-        this._playTimer = 0;
+        this._section.destroy();
     }
 }

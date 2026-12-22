@@ -6,8 +6,8 @@ import {startedBy} from '../domain/processes.js';
 /** Tells an engine which engine started it, so that their helpers count as Mitoshi's. */
 export const ENGINE_VARIABLE = 'MITOSHI_ENGINE_PID';
 
-function read(path) {
-    // Processes end while we look, and other users' processes are closed to us.
+/** A file under /proc, or nothing: processes end while we look, and other users' are closed to us. */
+export function read(path) {
     try {
         const [, contents] = GLib.file_get_contents(path);
         return new TextDecoder().decode(contents);
@@ -51,7 +51,7 @@ export function engineProcess() {
  * Every process but Mitoshi's own: this one and, when `engine` is given, that
  * engine and all it started, such as a `du` of a scan running alongside.
  */
-function processIds(engine = null) {
+export function processIds(engine = null) {
     const own = ownId();
     const entries = Gio.File.new_for_path('/proc')
         .enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
