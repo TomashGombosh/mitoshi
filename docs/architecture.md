@@ -55,7 +55,7 @@ the notification rate-limit file and opening links and folders. The engine and G
 preferences still use synchronous configuration reads in their own processes.
 
 Each class releases what it creates in its own `destroy()`: timers first, then
-signals, then actors. Pending reads are cancelled rather than checked against an
+signals and file monitors, then actors. Pending reads are cancelled rather than checked against an
 "enabled" flag. Two things outlive `disable()` on purpose: a cleanup that has
 started, in its own process, and a write to the saved scan.
 
@@ -219,6 +219,12 @@ from readings taken every 5 seconds by the extension:
   reading every process takes longer than a frame. Nothing is ever closed.
 
 A failed check has no pose yet.
+
+He sits in one corner of the main display's work area, the bottom right unless `wolfPosition` in the settings file says
+otherwise. `wolfPlace()` in `engine/domain/settings.js` decides where that is, again whenever the dock, the top bar or
+the displays change. Preferences save the setting from their own process, so `monitor/settings.js` watches the file and
+he moves at once. The first save on a new computer also creates the folder, which GLib notices only within about
+4 seconds. A file that cannot be read leaves him where he is.
 
 ## Animation
 

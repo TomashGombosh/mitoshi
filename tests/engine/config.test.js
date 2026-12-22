@@ -1,6 +1,9 @@
 import GLib from 'gi://GLib';
 
-import {loadBackgroundScans, loadConfig, saveBackgroundScans, saveConfig} from '../../extension/engine/adapters/config.js';
+import {
+    loadBackgroundScans, loadConfig, loadWolfPosition,
+    saveBackgroundScans, saveConfig, saveWolfPosition,
+} from '../../extension/engine/adapters/config.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, assertFails, test} from '../harness.js';
@@ -8,6 +11,8 @@ import {assertEqual, assertFails, test} from '../harness.js';
 // GLib reads XDG_CONFIG_HOME once per process, so each case runs in its own.
 const [adapter] = GLib.filename_from_uri(
     GLib.uri_resolve_relative(import.meta.url, '../../extension/engine/adapters/config.js', GLib.UriFlags.NONE));
+
+const read = path => new TextDecoder().decode(GLib.file_get_contents(path)[1]);
 
 function load(contents) {
     const home = GLib.Dir.make_tmp('mitoshi-config-XXXXXX');
@@ -47,11 +52,34 @@ test('background checks are on unless turned off, and turning them off keeps the
 
     // Changing the folders keeps the setting.
     saveConfig({projectFolders: [], ignore: []}, file);
-    assertEqual(JSON.parse(new TextDecoder().decode(GLib.file_get_contents(file)[1])),
+    assertEqual(JSON.parse(read(file)),
         {projectFolders: [], ignore: [], backgroundScans: false});
 }));
 
 test('a background setting that is not true or false is refused', () => withFolder(async root => {
     write(`${root}/config.json`, '{"backgroundScans": "no"}');
     await assertFails(() => loadBackgroundScans(`${root}/config.json`), /must be true or false/);
+}));
+
+test('the wolf sits in the bottom right unless another corner is saved, and saving keeps the rest', () => withFolder(root => {
+    const file = `${root}/config.json`;
+    assertEqual(loadWolfPosition(file), 'bottom-right');
+
+    write(file, '{"projectFolders": ["~/code"], "backgroundScans": false}');
+    assertEqual(loadWolfPosition(file), 'bottom-right');
+    saveWolfPosition('top-left', file);
+
+    assertEqual(loadWolfPosition(file), 'top-left');
+    assertEqual(JSON.parse(read(file)), {projectFolders: ['~/code'], backgroundScans: false, wolfPosition: 'top-left'});
+}));
+
+test('an unknown corner is neither read nor saved', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    const problem = /^"wolfPosition" must be one of bottom-right, bottom-left, top-right, top-left$/;
+    for (const contents of ['{"wolfPosition": "middle"}', '{"wolfPosition": 3}', '{"wolfPosition": ["top-left"]}']) {
+        write(file, contents);
+        await assertFails(() => loadWolfPosition(file), problem);
+        await assertFails(() => saveWolfPosition('middle', file), problem);
+        assertEqual(read(file), contents);
+    }
 }));

@@ -6,7 +6,7 @@ import Gtk from 'gi://Gtk';
 import {loadConfig, saveConfig} from '../../extension/engine/adapters/config.js';
 import {foldersPage} from '../../extension/prefs/folders-page.js';
 import {chooseFolder, suggestions} from '../../extension/prefs/system.js';
-import {withFolder, write} from '../fixture.js';
+import {sleep, until, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 Adw.init();
@@ -116,21 +116,13 @@ test('the suggestions come from the engine', () => withFolder(async root => {
     }
 }));
 
-const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-    resolve();
-    return GLib.SOURCE_REMOVE;
-}));
-
 // Opens the real dialog and answers it as `answer` does.
 async function answering(answer) {
     const window = new Gtk.Window();
     window.present();
     const choice = chooseFolder(window);
-    let dialog;
-    for (let tries = 0; !dialog && tries < 50; tries++) {
-        await pause(100);
-        dialog = Gtk.Window.list_toplevels().find(other => other instanceof Gtk.FileChooserDialog);
-    }
+    const dialog = await until('the folder dialog', () =>
+        Gtk.Window.list_toplevels().find(other => other instanceof Gtk.FileChooserDialog), 5);
     await answer(dialog);
     try {
         return await choice;
@@ -149,7 +141,7 @@ test('a folder chosen through a link is the folder itself', () => withFolder(asy
 
     assertEqual(await answering(async dialog => {
         dialog.set_file(Gio.File.new_for_path(`${root}/link`));
-        await pause(500);
+        await sleep(500);
         dialog.response(Gtk.ResponseType.ACCEPT);
     }), `${root}/code`);
 }));

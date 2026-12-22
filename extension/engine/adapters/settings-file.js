@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {WOLF_POSITIONS} from '../domain/settings.js';
 import {readFile} from './state-file.js';
 
 export const configPath = () =>
@@ -17,6 +18,13 @@ export function backgroundScans(settings) {
     const value = settings.backgroundScans ?? true;
     if (typeof value !== 'boolean')
         throw new Error('"backgroundScans" must be true or false');
+    return value;
+}
+
+export function wolfPosition(settings) {
+    const value = settings.wolfPosition ?? WOLF_POSITIONS[0];
+    if (!WOLF_POSITIONS.includes(value))
+        throw new Error(`"wolfPosition" must be one of ${WOLF_POSITIONS.join(', ')}`);
     return value;
 }
 

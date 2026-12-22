@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {expandHome, shortenHome} from '../domain/settings.js';
-import {backgroundScans, configPath, parseSettings} from './settings-file.js';
+import {backgroundScans, configPath, parseSettings, wolfPosition} from './settings-file.js';
 
 export {configPath};
 
@@ -65,6 +65,16 @@ export function loadBackgroundScans(path = configPath()) {
 /** Writes the setting and keeps the others, like `saveConfig`. */
 export function saveBackgroundScans(on, path = configPath()) {
     writeSettings({...readSettings(path), backgroundScans: on}, path);
+}
+
+/** The corner of the main display the wolf sits in. */
+export function loadWolfPosition(path = configPath()) {
+    return wolfPosition(readSettings(path));
+}
+
+/** Writes the corner and keeps the other settings. An unknown corner is refused. */
+export function saveWolfPosition(position, path = configPath()) {
+    writeSettings({...readSettings(path), wolfPosition: wolfPosition({wolfPosition: position})}, path);
 }
 
 export function loadExplanations(path = configPath()) {

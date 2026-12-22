@@ -12,31 +12,20 @@ import St from 'gi://St';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {saveWolfPosition} from '../../extension/engine/adapters/config.js';
 import {readText} from '../../extension/engine/adapters/folders.js';
 import {output} from '../../extension/engine/adapters/run.js';
+import {WOLF_POSITIONS} from '../../extension/engine/domain/settings.js';
 import {HELPER_DOWNLOAD} from '../../extension/engine/domain/system.js';
-import {fakePodman, withRepository, write} from '../fixture.js';
+import {fakePodman, sleep, until, watches, withRepository, write} from '../fixture.js';
 import {assertEqual} from '../harness.js';
 
 const UUID = 'mitoshi-cleaner@tomashgombosh.github.io';
 const HOME = GLib.get_home_dir();
+const SETTINGS = `${GLib.get_user_config_dir()}/mitoshi-cleaner`;
 const TRASH = `${GLib.get_user_data_dir()}/Trash`;
 
 const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
-const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-    resolve();
-    return GLib.SOURCE_REMOVE;
-}));
-
-async function until(what, condition, seconds = 20) {
-    for (let waited = 0; waited < seconds * 10; waited++) {
-        const value = condition();
-        if (value)
-            return value;
-        await sleep(100);
-    }
-    throw new Error(`Waited ${seconds} seconds for ${what}`);
-}
 
 async function step(name, action) {
     await action();
@@ -62,6 +51,23 @@ const itemWith = text => shown().find(actor => actor.has_style_class_name?.('mit
 const isWolfPicture = actor => actor instanceof St.Icon && Boolean(actor.gicon?.file?.get_path().includes('/wolf/'));
 const wolves = () => Main.layoutManager.uiGroup.get_children()
     .filter(actor => actor.get_children().some(isWolfPicture));
+
+/** Whether the wolf fills this corner of what the top bar and dock leave free on the main display. */
+function standsIn(position) {
+    const [wolf] = wolves();
+    const {x, y, width, height} = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+    const [vertical, horizontal] = position.split('-');
+    return (horizontal === 'left' ? wolf.x === x : wolf.x + wolf.width === x + width) &&
+        (vertical === 'top' ? wolf.y === y : wolf.y + wolf.height === y + height);
+}
+
+function assertClicksPass() {
+    const [wolf] = wolves();
+    const [x, y] = wolf.get_transformed_position();
+    const [width, height] = wolf.get_transformed_size();
+    const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x + width / 2, y + height / 2);
+    assertEqual(wolf.contains(hit), false);
+}
 
 // ----- The user's hands -----
 
@@ -99,10 +105,12 @@ async function switchPrimaryMonitor() {
     const [serial, monitors, layout] = await call('GetCurrentState', null);
     const modeOf = connector => monitors.find(([[other]]) => other === connector)[1]
         .find(mode => mode.at(-1)['is-current'])[0];
+    // Not by the layout's own flag: after one change, GNOME 50 sets it on both.
+    const {x: mainX, y: mainY} = Main.layoutManager.primaryMonitor;
     const TEMPORARY = 1;
     await call('ApplyMonitorsConfig', new GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', [serial, TEMPORARY,
-        layout.map(([x, y, scale, transform, primary, [[connector]]]) =>
-            [x, y, scale, transform, !primary, [[connector, modeOf(connector), {}]]]), {}]));
+        layout.map(([x, y, scale, transform, , [[connector]]]) =>
+            [x, y, scale, transform, x !== mainX || y !== mainY, [[connector, modeOf(connector), {}]]]), {}]));
 }
 
 // ----- The extension -----
@@ -149,13 +157,13 @@ async function confirm(keyboard) {
 }
 
 async function assertGone() {
-    assertEqual([Main.panel.statusArea[UUID] === undefined, wolves().length], [true, 0]);
+    assertEqual([Main.panel.statusArea[UUID] === undefined, wolves().length, watches(SETTINGS)], [true, 0, false]);
     await until('the scan to stop', () => !scanning(), 1);
     // A check it had started only reads, and ends by itself.
     await until('every engine to end', () => engines().length === 0);
 }
 
-const saveSettings = settings => write(`${GLib.get_user_config_dir()}/mitoshi-cleaner/config.json`,
+const saveSettings = settings => write(`${SETTINGS}/config.json`,
     JSON.stringify({backgroundScans: false, ...settings}));
 
 /** Things to find: some to remove, some to keep, some locked. */
@@ -200,25 +208,42 @@ const usePanel = () => withRepository(async repo => {
     });
 
     await step('clicks on the wolf reach what is behind him', async () => {
-        const [wolf] = wolves();
-        await until('the wolf to be drawn', () => wolf.get_transformed_size()[0] > 0);
-        const [x, y] = wolf.get_transformed_position();
-        const [width, height] = wolf.get_transformed_size();
-        const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, x + width / 2, y + height / 2);
-        assertEqual(wolf.contains(hit), false);
+        await until('the wolf to be drawn', () => wolves()[0].get_transformed_size()[0] > 0);
+        assertClicksPass();
     });
 
-    await step('the wolf follows the primary monitor', async () => {
-        const [wolf] = wolves();
+    await step('the wolf starts in the bottom right and follows the primary monitor', async () => {
         const before = Main.layoutManager.primaryIndex;
-        const stands = () => {
-            const {x, y, width, height} = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
-            return wolf.x + wolf.width === x + width && wolf.y + wolf.height === y + height;
-        };
-        assertEqual(stands(), true);
+        assertEqual(standsIn('bottom-right'), true);
         await switchPrimaryMonitor();
         await until('the primary monitor to change', () => Main.layoutManager.primaryIndex !== before);
-        await until('the wolf to follow', stands);
+        await until('the wolf to follow', () => standsIn('bottom-right'));
+    });
+
+    await step('the wolf moves to each corner as it is saved, and clicks still pass through him', async () => {
+        for (const position of [...WOLF_POSITIONS].reverse()) {
+            saveWolfPosition(position);
+            await until(`the wolf to move to the ${position}`, () => standsIn(position), 5);
+            await sleep(100);
+            assertClicksPass();
+        }
+    });
+
+    await step('the wolf keeps his corner when a dock appears and the primary monitor changes', async () => {
+        saveWolfPosition('top-left');
+        await until('the wolf to move', () => standsIn('top-left'), 5);
+        const {x, y, height} = Main.layoutManager.primaryMonitor;
+        assertEqual([wolves()[0].x, wolves()[0].y > y], [x, true]);
+        const dock = new St.Widget({x, y, width: 70, height});
+        Main.layoutManager.addChrome(dock, {affectsStruts: true});
+        await until('the wolf to make room for the dock', () => wolves()[0].x === x + 70 && standsIn('top-left'), 5);
+        dock.destroy();
+        await until('the wolf to return', () => wolves()[0].x === x && standsIn('top-left'), 5);
+
+        const before = Main.layoutManager.primaryIndex;
+        await switchPrimaryMonitor();
+        await until('the primary monitor to change', () => Main.layoutManager.primaryIndex !== before);
+        await until('the wolf to follow', () => wolves()[0].x !== x && standsIn('top-left'), 5);
     });
 
     await step('opening the menu scans, and permanent or locked items start unticked', async () => {
@@ -315,10 +340,12 @@ const usePanel = () => withRepository(async repo => {
         write(`${repo.root}/bin/slow`, '');
         await press(keyboard, 'Check again');
         await until('the scan to start', scanning);
+        saveWolfPosition('bottom-left');
         await lock();
         await assertGone();
         await unlock();
         assertEqual(wolves().length, 1);
+        await until('the wolf to be back in his corner', () => standsIn('bottom-left'), 5);
         GLib.unlink(`${repo.root}/bin/slow`);
     });
 
@@ -350,9 +377,13 @@ const usePanel = () => withRepository(async repo => {
     });
 
     await step('turning off leaves nothing behind', async () => {
+        assertEqual(watches(SETTINGS), true);
         Main.extensionManager.disableExtension(UUID);
         await until('Mitoshi to turn off', () => stateIs(ExtensionState.INACTIVE));
         await assertGone();
+        // Nobody is left to hear of this.
+        saveWolfPosition('top-right');
+        await sleep(500);
     });
 });
 
