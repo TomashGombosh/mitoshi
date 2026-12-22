@@ -31,10 +31,11 @@ function fakeEngine() {
 
 function memoryStore(saved = null) {
     const store = {
-        saves: [], cleared: 0,
+        saves: [], cleared: 0, destroyed: false,
         load: () => Promise.resolve(saved),
         save: snapshot => store.saves.push(snapshot),
         clear: () => store.cleared++,
+        destroy: () => (store.destroyed = true),
     };
     return store;
 }
@@ -139,14 +140,14 @@ test('stopping keeps what was found; forgetting clears it, also from the file', 
     assertEqual([ids(scans), scans.advice.finishedAt, store.cleared], [[], null, 1]);
 });
 
-test('once destroyed, nothing runs and nobody is told', async () => {
-    const {scans, engine, changes} = scanner();
+test('once destroyed, nothing runs, nothing is saved and nobody is told', async () => {
+    const {scans, engine, store, changes} = scanner();
     scans.scan();
     const before = changes();
     scans.destroy();
-    scans.scan();
-    assertEqual(engine.runs.length, 1);
+    engine.runs[0].print({check: 'caches', findings: [finding('cache:late', 1)], errors: []});
     await settled();
 
     assertEqual([engine.runs[0].stopped, scans.scanning, changes()], [true, false, before]);
+    assertEqual([ids(scans), store.saves, store.destroyed], [[], [], true]);
 });

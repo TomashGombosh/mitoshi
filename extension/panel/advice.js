@@ -13,11 +13,12 @@ export const CHECKS = [
     ['large folders', 'Large folders'],
 ];
 
+/** What each risk is called, and the system icon beside it. */
 export const RISKS = {
-    safe: '✓ Safe',
-    rebuild: '↻ Needs rebuilding',
-    permanent: '! Permanent',
-    manual: '↗ Manual review',
+    safe: {label: 'Safe', icon: 'object-select-symbolic'},
+    rebuild: {label: 'Needs rebuilding', icon: 'view-refresh-symbolic'},
+    permanent: {label: 'Permanent', icon: 'dialog-warning-symbolic'},
+    manual: {label: 'Manual review', icon: 'folder-open-symbolic'},
 };
 
 /**

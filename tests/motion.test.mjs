@@ -58,10 +58,9 @@ test('eyes open again after 125 ms and either ear turns by 6 degrees', () => {
 });
 
 for (const at of [1800, 5000]) {
-    test(`stop at ${at} ms cancels every timer and resets once`, () => {
+    test(`stop at ${at} ms cancels every timer and resets`, () => {
         const {stop, calls, tasks, advance} = simulate();
         advance(at);
-        stop();
         stop();
         assert.equal(tasks.size, 0);
         advance(60000);

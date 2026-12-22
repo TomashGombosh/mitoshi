@@ -47,3 +47,17 @@ test('a damaged file is ignored', () => withFolder(async root => {
     write(`${root}/last-scan.json`, '{"version": 1, "lines": [');
     assertEqual(await new ScanStore(`${root}/last-scan.json`).load(), null);
 }));
+
+test('once destroyed, a load gives nothing, and what is being saved still is', () => withFolder(async root => {
+    const path = `${root}/last-scan.json`;
+    await new ScanStore(path).save(scanFinding('cache:old'));
+
+    const store = new ScanStore(path);
+    const loading = store.load();
+    const saving = store.save(scanFinding('cache:new'));
+    store.destroy();
+    assertEqual(await loading, null);
+    await saving;
+
+    assertEqual((await new ScanStore(path).load()).lines[0].findings[0].id, 'cache:new');
+}));

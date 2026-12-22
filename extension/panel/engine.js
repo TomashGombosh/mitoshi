@@ -57,11 +57,8 @@ export function engineLines(argv, onLine) {
     });
     const errors = eachLine(process.get_stderr_pipe(), cancellable, text => said.push(text));
     const exited = new Promise(resolve => process.wait_async(null, (_source, answer) => {
-        try {
-            process.wait_finish(answer);
-        } finally {
-            resolve();
-        }
+        process.wait_finish(answer);
+        resolve();
     }));
 
     const done = Promise.all([output, errors, exited]).then(([readFailure]) => {

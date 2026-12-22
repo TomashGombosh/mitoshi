@@ -12,7 +12,9 @@ import St from 'gi://St';
 import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {readText} from '../../extension/engine/adapters/folders.js';
 import {output} from '../../extension/engine/adapters/run.js';
+import {HELPER_DOWNLOAD} from '../../extension/engine/domain/system.js';
 import {fakePodman, withRepository, write} from '../fixture.js';
 import {assertEqual} from '../harness.js';
 
@@ -127,6 +129,24 @@ function engines() {
 }
 
 const scanning = () => engines().some(line => line.includes('scan --each'));
+const cleaning = () => engines().some(line => line.includes('clean --each'));
+
+// What the lock screen does to extensions.
+async function lock() {
+    Main.sessionMode.pushMode('unlock-dialog');
+    await until('Mitoshi to turn off', () => stateIs(ExtensionState.INACTIVE));
+}
+
+async function unlock() {
+    Main.sessionMode.popMode('unlock-dialog');
+    await until('Mitoshi to turn on', () => stateIs(ExtensionState.ACTIVE));
+}
+
+async function confirm(keyboard) {
+    await press(keyboard, 'Submit');
+    const remove = await until('the Remove button', () => shown().find(actor => nameOf(actor)?.startsWith('Remove ')));
+    await press(keyboard, nameOf(remove));
+}
 
 async function assertGone() {
     assertEqual([Main.panel.statusArea[UUID] === undefined, wolves().length], [true, 0]);
@@ -134,6 +154,9 @@ async function assertGone() {
     // A check it had started only reads, and ends by itself.
     await until('every engine to end', () => engines().length === 0);
 }
+
+const saveSettings = settings => write(`${GLib.get_user_config_dir()}/mitoshi-cleaner/config.json`,
+    JSON.stringify({backgroundScans: false, ...settings}));
 
 /** Things to find: some to remove, some to keep, some locked. */
 function fillHome({root, projects, app, addMergedWorktree}) {
@@ -147,14 +170,18 @@ function fillHome({root, projects, app, addMergedWorktree}) {
     write(`${app}/node_modules/module/index.js`, 'module');
     const worktree = addMergedWorktree('fix');
     write(`${worktree}/.env.local`, 'SECRET=stand-in');
-    write(`${GLib.get_user_config_dir()}/mitoshi-cleaner/config.json`,
-        JSON.stringify({projectFolders: [projects], backgroundScans: false}));
+    saveSettings({projectFolders: [projects]});
 
     // Stand-ins, so nothing outside the throwaway folders is asked about, let alone removed.
     fakePodman(`${root}/bin`);
     write(`${root}/bin/snap`, '#!/bin/sh\nif [ -e "$(dirname "$0")/slow" ]; then sleep 5; fi\necho "Name  Version  Rev  Tracking  Publisher  Notes"\n');
-    write(`${root}/bin/gh`, '#!/bin/sh\nexit 1\n');
-    output(['chmod', '755', `${root}/bin/snap`, `${root}/bin/gh`]);
+    write(`${root}/bin/gh`, '#!/bin/sh\nif [ -e "$(dirname "$0")/slow-gh" ]; then sleep 4; fi\nexit 1\n');
+    write(`${root}/bin/browser`, `#!/bin/sh\nprintf %s "$1" > "${root}/visited"\n`);
+    output(['chmod', '755', `${root}/bin/snap`, `${root}/bin/gh`, `${root}/bin/browser`]);
+    write(`${GLib.get_user_data_dir()}/applications/stand-in.desktop`,
+        `[Desktop Entry]\nType=Application\nName=Stand-in\nExec=${root}/bin/browser %u\nMimeType=x-scheme-handler/https;\n`);
+    write(`${GLib.get_user_config_dir()}/mimeapps.list`,
+        '[Default Applications]\nx-scheme-handler/https=stand-in.desktop\n');
     write(`${root}/system/var/cache/apt/archives/stand-in_1.0_all.deb`, 'package');
     GLib.setenv('PATH', `${root}/bin:${GLib.getenv('PATH')}`, true);
     GLib.setenv('MITOSHI_SYSTEM_ROOT', `${root}/system`, true);
@@ -206,13 +233,35 @@ const usePanel = () => withRepository(async repo => {
         }
     });
 
-    await step('without the helper, the panel says how to get it', () =>
-        assertEqual([says('Set up the optional helper'), Boolean(control('Get the helper'))], [true, true]));
+    await step('without the helper, the panel says how to get it and opens its page', async () => {
+        assertEqual(says('Set up the optional helper'), true);
+        await press(keyboard, 'Get the helper');
+        const visited = `${repo.root}/visited`;
+        await until('the browser to open', () => exists(visited) && readText(visited) !== '');
+        assertEqual(readText(visited), HELPER_DOWNLOAD);
+        await openMenu();
+        await listed();
+    });
 
     await step('Explain starts off and sends nothing', async () => {
         await press(keyboard, 'Explain');
         await until('the Explain note', () => says('AI explanations are off.'));
         assertEqual(control('Send') === undefined, true);
+        await press(keyboard, 'Explain');
+        await until('the Explain note to close', () => !says('AI explanations are off.'));
+    });
+
+    await step('Explain shows the request before anything is sent, and Cancel closes it', async () => {
+        saveSettings({projectFolders: [repo.projects], explanations: {provider: 'OpenRouter', model: 'stand-in/model'}});
+        await press(keyboard, 'Explain');
+        await until('the preview', () => says('What will be sent to OpenRouter'));
+        const body = JSON.parse(texts().find(line => line.startsWith('{')));
+        assertEqual([body.model, body.messages.length], ['stand-in/model', 1]);
+        assertEqual([HOME, repo.root].filter(path => body.messages[0].content.includes(path)), []);
+        assertEqual(Boolean(control('Send')), true);
+        await press(keyboard, 'Cancel');
+        await until('the preview to close', () => !says('What will be sent to'));
+        assertEqual(says('Asking for an explanation'), false);
     });
 
     await step('leaving the confirmation removes nothing', async () => {
@@ -229,9 +278,7 @@ const usePanel = () => withRepository(async repo => {
     });
 
     await step('confirming removes exactly the ticked items', async () => {
-        await press(keyboard, 'Submit');
-        const remove = await until('the Remove button', () => shown().find(actor => nameOf(actor)?.startsWith('Remove ')));
-        await press(keyboard, nameOf(remove));
+        await confirm(keyboard);
         await until('the cleanup to finish', () => says('Cleanup finished.'));
         assertEqual(says('Skipped'), false);
         assertEqual(removable.filter(exists), []);
@@ -268,13 +315,38 @@ const usePanel = () => withRepository(async repo => {
         write(`${repo.root}/bin/slow`, '');
         await press(keyboard, 'Check again');
         await until('the scan to start', scanning);
-        // What the lock screen does to extensions.
-        Main.sessionMode.pushMode('unlock-dialog');
-        await until('Mitoshi to turn off', () => stateIs(ExtensionState.INACTIVE));
+        await lock();
         await assertGone();
-        Main.sessionMode.popMode('unlock-dialog');
-        await until('Mitoshi to turn on', () => stateIs(ExtensionState.ACTIVE));
+        await unlock();
         assertEqual(wolves().length, 1);
+        GLib.unlink(`${repo.root}/bin/slow`);
+    });
+
+    await step('locking during a cleanup lets it finish, and what it removed is not listed again', async () => {
+        const second = repo.addMergedWorktree('second');
+        await openMenu();
+        await press(keyboard, 'Review advice');
+        await press(keyboard, 'Check again');
+        await until('the new worktree', () => 'app: second' in ticks() && control('Check again').reactive);
+        await press(keyboard, 'app: second');
+        await until('the tick', () => ticks()['app: second']);
+        // Asked about the worktree again before it is removed.
+        write(`${repo.root}/bin/slow-gh`, '');
+        await confirm(keyboard);
+        await until('the cleanup to start', cleaning);
+        await lock();
+        assertEqual([exists(second), cleaning()], [true, true]);
+        await unlock();
+        await until('the cleanup to finish', () => !cleaning());
+        assertEqual(exists(second), false);
+        GLib.unlink(`${repo.root}/bin/slow-gh`);
+
+        await openMenu();
+        await scanned();
+        await press(keyboard, 'Review advice');
+        await until('the advice', () => says('Review cleanup'));
+        assertEqual(says('app: second'), false);
+        menu().close();
     });
 
     await step('turning off leaves nothing behind', async () => {
@@ -294,6 +366,8 @@ export async function init() {
         global.context.terminate();
     } catch (error) {
         print(`FAIL ${error.message}\n${error.stack}`);
+        if (Main.panel.statusArea[UUID])
+            print(`The panel showed: ${JSON.stringify(texts())}`);
         Meta.exit(Meta.ExitCode.ERROR);
     }
 }

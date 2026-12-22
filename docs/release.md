@@ -43,9 +43,10 @@ line for each check:
 - The wolf lets clicks through and follows the primary monitor. Light and dark styles both apply.
 - Permanent and locked items start unticked. Leaving the confirmation removes nothing,
   and confirming removes only the ticked items. A removed worktree's branch stays.
-- The panel says how to get the missing helper. Explain starts off.
-- Preferences opens. Locking stops a scan, unlocking brings back one wolf, and turning
-  the extension off leaves nothing behind.
+- The panel says how to get the missing helper and opens its page. Explain starts off. Once set
+  up, it shows the request first, and Cancel sends nothing.
+- Preferences opens. Locking stops a scan but lets a cleanup finish, and what it removed is not
+  listed after unlocking. Turning the extension off leaves nothing behind.
 
 Record the commit, OS, Shell version and ZIP hash. A headless Shell has no screen, lock
 screen, password prompt or keyring. Before submitting, check these by hand from
@@ -54,14 +55,16 @@ disposable desktop accounts on both versions:
 - [ ] Look at the wolf, menu and every panel screen in light and dark styles, and on a second monitor with another scale.
 - [ ] Choose a temporary project folder in Preferences and scan it. Lock and unlock the real screen during a scan, then check the log for errors.
 - [ ] With the helper installed, cancel its password prompt and check that nothing was removed.
-- [ ] Turn on Explain, inspect the preview with dummy data and cancel without sending.
+- [ ] Save an Explain key in Preferences, inspect the preview with dummy data and cancel without sending.
 
 ## Reviewer notes
 
-- `extension.js` owns actors, signals and timers. It cancels meter reads and stops scans
-  on disable. A confirmed cleanup can finish after disable to avoid partial worktree removal.
-- `panel/engine.js` runs the bundled GJS engine asynchronously. Scans fan out to cleaner
-  processes. The panel submits IDs and the engine rechecks them before removal.
+- Each class releases its own actors, signals and timers. Disabling cancels reads and stops
+  scans. A confirmed cleanup can finish after disable to avoid partial worktree removal.
+- `panel/engine.js` runs the bundled GJS engine, `engine/main.js`, asynchronously. Scans fan out to
+  cleaner processes. The panel submits IDs and the engine rechecks them before removal.
+  See [which process loads each file](architecture.md#gnome-review-notes) and
+  [how to follow each flow](architecture.md#follow-and-debug-a-flow).
 - `engine/adapters/github.js` can call the signed-in GitHub CLI for pull request
   state in project folders. Explain is a separate opt-in network feature. Each request
   requires a preview and Send. Review [data handling](architecture.md#ai).
@@ -70,6 +73,29 @@ disposable desktop accounts on both versions:
 - The ZIP includes the MIT notice and [CC BY 4.0 artwork credit](../assets/ARTWORK).
   Check the [original artwork and AI disclosure](brand-guidelines.md#attribution)
   with the contributors before attesting to rights.
+
+### Draft note for the next submission
+
+The maintainer checks this against their own review in
+[#50](https://github.com/TomashGombosh/mitoshi/issues/50), corrects it and sends it. Add the
+commit, the ZIP hash and the result of the manual checks above.
+
+> Changes since version 1 (review 80031):
+>
+> - Settings and notification state are read asynchronously, and the panel icon is destroyed on
+>   disable (EGO-X-004, EGO-L-002).
+> - The files reported as unused (EGO-P-007) run in a separate process. `panel/engine.js` and
+>   `prefs/system.js` start `gjs -m engine/main.js`, which loads them to scan and clean.
+> - Classes cancel their pending work instead of checking a "destroyed" flag. Unneeded guards and
+>   exception handling are gone, and links open asynchronously.
+> - Locking the screen during a cleanup no longer leaves removed items in the list.
+>
+> An automated test uses the packaged ZIP in headless GNOME Shell 46 and 50: enable, disable, lock,
+> scan, cleanup of temporary files, Preferences and the Explain preview. It does not cover a real
+> lock screen, the password prompt or the keyring.
+>
+> AI tools helped write the code, tests and documentation. Commits made with Claude Code name it as
+> co-author. The wolf illustrations were generated with OpenAI's image tools.
 
 ## Publish after approval
 

@@ -31,7 +31,8 @@
 .mitoshi-list .mitoshi-section-title { padding: 12px 12px 0; }
 .mitoshi-item { spacing: 6px; padding: 12px; border-bottom: 1px solid #505056; }
 .mitoshi-item .check-box StLabel { font-size: 14px; font-weight: 600; color: #fafafa; }
-.mitoshi-tag { font-size: 12px; font-weight: bold; }
+.mitoshi-tag { font-size: 12px; font-weight: bold; spacing: 4px; }
+.mitoshi-tag StIcon { icon-size: 14px; }
 .mitoshi-tag-safe { color: #80e5b5; }
 .mitoshi-tag-rebuild { color: #ffca81; }
 .mitoshi-tag-permanent { color: #ff9b9e; }

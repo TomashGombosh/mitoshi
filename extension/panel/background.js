@@ -53,8 +53,6 @@ export class BackgroundScans {
 
     /** Read the setting only when a scan is due. Recheck after the read. */
     async check() {
-        if (!this._timer)
-            return 'stopped';
         if (this._settingRead)
             return 'busy';
         const wait = this._wait(true);
@@ -81,9 +79,7 @@ export class BackgroundScans {
     }
 
     destroy() {
-        if (this._timer)
-            GLib.Source.remove(this._timer);
-        this._timer = 0;
+        GLib.Source.remove(this._timer);
         this._settingRead?.cancel();
     }
 }

@@ -18,15 +18,11 @@ const HALF_BREATH_MS = 2600;
 // schedule(ms, callback) returns a cancellation function.
 export function startMotion(view, schedule, random = Math.random) {
     const pending = new Set();
-    let stopped = false;
 
     function after(ms, fn) {
-        if (stopped)
-            return;
         const cancel = schedule(Math.round(ms), () => {
             pending.delete(cancel);
-            if (!stopped)
-                fn();
+            fn();
         });
         pending.add(cancel);
     }
@@ -56,9 +52,6 @@ export function startMotion(view, schedule, random = Math.random) {
     after(5000 + random() * 9000, twitch);
 
     return () => {
-        if (stopped)
-            return;
-        stopped = true;
         for (const cancel of pending)
             cancel();
         pending.clear();

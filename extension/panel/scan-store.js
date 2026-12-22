@@ -15,6 +15,7 @@ export const scanStorePath = () =>
 export class ScanStore {
     constructor(path = scanStorePath()) {
         this._file = Gio.File.new_for_path(path);
+        this._loading = new Gio.Cancellable();
         // Writes run one after another, so the last one asked for wins.
         this._queue = Promise.resolve();
     }
@@ -22,11 +23,12 @@ export class ScanStore {
     /** @returns {Promise<object|null>} the saved scan, or null if there is none to use */
     async load() {
         try {
-            const contents = await readFile(this._file, null);
+            const contents = await readFile(this._file, this._loading);
             if (contents !== null)
                 return readSnapshot(JSON.parse(new TextDecoder().decode(contents)));
         } catch (error) {
-            logError(error, 'Mitoshi could not use its last scan');
+            if (!this._loading.is_cancelled())
+                logError(error, 'Mitoshi could not use its last scan');
         }
         return null;
     }
@@ -51,6 +53,11 @@ export class ScanStore {
                 }
             });
         }));
+    }
+
+    /** Gives up loading. A scan being saved or removed still is, so the file stays true. */
+    destroy() {
+        this._loading.cancel();
     }
 
     _then(step) {

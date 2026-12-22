@@ -29,14 +29,9 @@ const POSE_ICONS = {guard: 'mitoshi-guard', howl: 'mitoshi-howl', patrol: 'mitos
 
 export default class MitoshiCleanerExtension extends Extension {
     enable() {
-        const icon = name => new Gio.FileIcon({
-            file: Gio.File.new_for_path(GLib.build_filenamev([this.path, 'icons', `${name}-symbolic.svg`])),
-        });
-        this._icon = icon;
-
         this._wolf = new Wolf(this.path);
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name);
-        this._panelIcon = new St.Icon({gicon: icon('mitoshi'), style_class: 'system-status-icon'});
+        this._panelIcon = new St.Icon({gicon: this._icon('mitoshi'), style_class: 'system-status-icon'});
         this._indicator.add_child(this._panelIcon);
 
         // A pose the panel asks for while cleaning, over the one the readings give.
@@ -83,7 +78,7 @@ export default class MitoshiCleanerExtension extends Extension {
 
         this._meters = systemMeters([...new Set([GLib.get_home_dir(), '/'])]);
         this._notices = new Notices({
-            icon: icon('mitoshi-howl'),
+            icon: this._icon('mitoshi-howl'),
             cleanableBytes: () => {
                 const advice = this._scanner.advice;
                 return advice.failure === null ? advice.cleanableBytes : 0;
@@ -101,24 +96,6 @@ export default class MitoshiCleanerExtension extends Extension {
             this._read();
             return GLib.SOURCE_CONTINUE;
         });
-    }
-
-    async _read() {
-        const meters = this._meters;
-        const reading = await meters.read();
-        if (!reading || meters !== this._meters)
-            return;
-        const previous = this._mood.pose;
-        this._mood = nextMood(this._mood, reading);
-        this._showPose();
-        this._panel.update(reading, this._mood);
-        this._notices.consider(previous, this._mood, reading);
-    }
-
-    _showPose() {
-        const pose = this._override ?? this._mood.pose;
-        this._wolf.setPose(pose);
-        this._panelIcon.gicon = this._icon(POSE_ICONS[pose] ?? 'mitoshi');
     }
 
     disable() {
@@ -149,6 +126,29 @@ export default class MitoshiCleanerExtension extends Extension {
         this._meters = null;
         this._mood = null;
         this._override = null;
-        this._icon = null;
+    }
+
+    _icon(name) {
+        return new Gio.FileIcon({
+            file: Gio.File.new_for_path(GLib.build_filenamev([this.path, 'icons', `${name}-symbolic.svg`])),
+        });
+    }
+
+    async _read() {
+        // Null while another reading runs, and once the extension is turned off.
+        const reading = await this._meters.read();
+        if (!reading)
+            return;
+        const previous = this._mood.pose;
+        this._mood = nextMood(this._mood, reading);
+        this._showPose();
+        this._panel.update(reading, this._mood);
+        this._notices.consider(previous, this._mood, reading);
+    }
+
+    _showPose() {
+        const pose = this._override ?? this._mood.pose;
+        this._wolf.setPose(pose);
+        this._panelIcon.gicon = this._icon(POSE_ICONS[pose] ?? 'mitoshi');
     }
 }

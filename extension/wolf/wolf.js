@@ -27,11 +27,7 @@ export class Wolf {
         this._settingsId = this._settings.connect('notify::enable-animations',
             () => this._sync());
         this.actor.connect('notify::mapped', () => this._sync());
-        this.actor.connect('destroy', () => {
-            this._settings.disconnect(this._settingsId);
-            this._stop?.();
-            this._stop = null;
-        });
+        this._stop = null;
         this.setPose('watch');
     }
 
@@ -41,8 +37,7 @@ export class Wolf {
             return;
         if (!Object.hasOwn(poses, pose) && !stills.includes(pose))
             throw new Error(`Unsupported wolf pose: ${pose}`);
-        this._stop?.();
-        this._stop = null;
+        this._stopMoving();
         this.actor.destroy_all_children();
         this.pose = pose;
         this._ears = {};
@@ -81,10 +76,14 @@ export class Wolf {
         const moves = Object.hasOwn(poses, this.pose);
         if (moves && this.actor.mapped && this._settings.enable_animations)
             this._stop ??= startMotion(this, schedule);
-        else {
-            this._stop?.();
-            this._stop = null;
-        }
+        else
+            this._stopMoving();
+    }
+
+    _stopMoving() {
+        if (this._stop)
+            this._stop();
+        this._stop = null;
     }
 
     breathe(scale, duration) {
@@ -115,8 +114,8 @@ export class Wolf {
     }
 
     destroy() {
-        this._stop?.();
-        this._stop = null;
+        this._stopMoving();
+        this._settings.disconnect(this._settingsId);
         this.actor.destroy();
     }
 }
