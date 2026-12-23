@@ -62,14 +62,15 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 | `extension/` | What is published to the GNOME Extensions website |
 | `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
 | `extension/panel/` | The panel's rules, the scans it shares with background checks, and the runner that reads the engine's lines |
+| `desktop/engine/` | The same engine on Node.js, for a desktop app. Not part of the extension |
 | `assets/` | Wolf artwork and top-bar icons |
 | `helper/` | Root helper and its package, installed separately |
-| `tests/` | Tests, run with GJS |
+| `tests/` | Tests, run with GJS. Node.js runs `tests/engine/` too, and `tests/desktop/` |
 | `scripts/` | Repository checks, and the script that writes the panel's stylesheets |
 
 ## Development
 
-Needs `gjs`, `git` and `dpkg-deb`, and Node.js for linting only. The preferences tests also need `gir1.2-adw-1` and
+Needs `gjs`, `git` and `dpkg-deb`, and Node.js 24 for linting and for the engine in `desktop/`. The preferences tests also need `gir1.2-adw-1` and
 `xvfb`. No test needs administrator rights: the helper's tests use stand-ins for snap, journalctl and apt-get.
 
 ```bash
@@ -78,7 +79,11 @@ npm run lint
 npm run validate
 npm test
 npm run test:ui
+npm run test:desktop
 ```
+
+`npm run test:desktop` needs Linux and GJS, because it compares the two engines. `npm run test:portable` runs the part
+that works on macOS and Windows too.
 
 The panel's colours come from `assets/design-tokens.json`. After changing them or `assets/panel.template.css`, run
 `npm run styles` to write `extension/stylesheet-light.css` and `extension/stylesheet-dark.css`; a test fails until you do.
@@ -230,6 +235,8 @@ gjs -m extension/engine/main.js clean 'REPLACE_WITH_FULL_ID_FROM_SCAN'
 gjs -m extension/engine/main.js suggest
 gjs -m extension/engine/main.js programs
 ```
+
+`node desktop/engine/main.js` takes the same commands and prints the same JSON. It works on Linux only so far.
 
 `programs` lists the programs using the most processor over one second, and the most memory. `scan` only reads. It runs every check at the same time, each in an engine of its own, and asks GitHub about all
 repositories at once. To run one check alone, name its kind: `worktree`, `leftover`, `cache`, `image`, `volume`,

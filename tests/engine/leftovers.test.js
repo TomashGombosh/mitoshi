@@ -1,19 +1,12 @@
-import {leftoverCleaner, worktreeCleaner} from '../../extension/engine/cleaners.js';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {processPaths} from '../../extension/engine/adapters/processes.js';
-import {output} from '../../extension/engine/adapters/run.js';
 import {clean} from '../../extension/engine/app/clean.js';
 import {restoreHint} from '../../extension/engine/domain/leftover.js';
-import {noPullRequests, withProcess, withRepository, write} from '../fixture.js';
+import {leftoverCleaner, output, processPaths, worktreeCleaner} from '../engine-under-test.js';
+import {exists, link, noPullRequests, now, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
-const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
 const DAY = 24 * 60 * 60;
 // Seen from two days ahead, the files a test writes are old.
-const later = () => GLib.DateTime.new_now_utc().to_unix() + 2 * DAY;
-const now = () => GLib.DateTime.new_now_utc().to_unix();
+const later = () => now() + 2 * DAY;
 
 function cleanerFor({projects}, {ignore = [], clock = later, folders = [projects]} = {}) {
     return leftoverCleaner({
@@ -94,31 +87,25 @@ test('a folder outside any checkout or behind a link is not offered', () => with
     write(`${repo.root}/elsewhere/precious`, '1');
     write(`${repo.app}/.gitignore`, 'node_modules\n');
     write(`${repo.app}/package.json`, '{}');
-    Gio.File.new_for_path(`${repo.app}/node_modules`).make_symbolic_link(`${repo.root}/elsewhere`, null);
+    link(`${repo.app}/node_modules`, `${repo.root}/elsewhere`);
 
     const {findings, errors} = scanByLabel(cleanerFor(repo));
 
     assertEqual([findings, errors], [[], []]);
 }));
 
-test('recent work, a running process or a checkout inside blocks removal', () => withRepository(repo => {
+test('recent work, a running process or a checkout inside blocks removal', () => withRepository(async repo => {
     addProject(repo);
     output(['git', 'init', '-q', `${repo.app}/android/build/experiment`]);
 
     const recent = scanByLabel(cleanerFor(repo, {clock: now})).byLabel;
     assertEqual(recent['app: node_modules'].blockers, ['project changed recently']);
 
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
-    launcher.set_cwd(repo.app);
-    const sleeper = launcher.spawnv(['sleep', '60']);
-    try {
+    await withProcess(['sleep', '60'], {cwd: repo.app}, () => {
         const busy = scanByLabel(cleanerFor(repo)).byLabel;
         assertEqual(busy['app: node_modules'].blockers, ['in use']);
         assertEqual(busy['app: android/build'].blockers, ['contains another Git checkout', 'in use']);
-    } finally {
-        sleeper.force_exit();
-        sleeper.wait(null);
-    }
+    });
 }));
 
 test('removal checks again after the scan', () => withRepository(repo => {
@@ -144,7 +131,7 @@ test('a parent swapped for a link after the scan stops the removal', () => withR
     const elsewhere = `${repo.root}/elsewhere`;
     output(['cp', '-r', repo.app, elsewhere]);
     output(['mv', `${repo.app}/android`, `${repo.app}/old-android`]);
-    Gio.File.new_for_path(`${repo.app}/android`).make_symbolic_link(`${elsewhere}/android`, null);
+    link(`${repo.app}/android`, `${elsewhere}/android`);
 
     assertEqual(cleaner.remove(finding).removed, false);
     assertEqual(exists(`${elsewhere}/android/build/app.apk`), true);

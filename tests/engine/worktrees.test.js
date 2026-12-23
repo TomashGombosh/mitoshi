@@ -1,10 +1,5 @@
-import {worktreeCleaner} from '../../extension/engine/cleaners.js';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {processPaths} from '../../extension/engine/adapters/processes.js';
-import {output} from '../../extension/engine/adapters/run.js';
-import {noPullRequests, withRepository, write} from '../fixture.js';
+import {output, processPaths, worktreeCleaner} from '../engine-under-test.js';
+import {exists, link, noPullRequests, now, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 function scanWorktrees({projects}, {ignore = [], pullRequests = null} = {}) {
@@ -14,7 +9,7 @@ function scanWorktrees({projects}, {ignore = [], pullRequests = null} = {}) {
         processPaths,
     }).scan();
     const byName = Object.fromEntries(
-        report.findings.map(finding => [GLib.path_get_basename(finding.details.path), finding]));
+        report.findings.map(finding => [finding.details.path.split('/').at(-1), finding]));
     return {...report, byName};
 }
 
@@ -58,17 +53,10 @@ test('unsaved work, a lock, a detached HEAD or a rebase each block removal', () 
     assertEqual(byName.rebasing.blockers, ['has a merge or rebase in progress']);
 }));
 
-test('a worktree a process is working in is in use', () => withRepository(repo => {
+test('a worktree a process is working in is in use', () => withRepository(async repo => {
     const path = repo.addMergedWorktree('busy');
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
-    launcher.set_cwd(path);
-    const sleeper = launcher.spawnv(['sleep', '60']);
-    try {
-        assertEqual(scanWorktrees(repo).byName.busy.blockers, ['in use']);
-    } finally {
-        sleeper.force_exit();
-        sleeper.wait(null);
-    }
+    await withProcess(['sleep', '60'], {cwd: path}, () =>
+        assertEqual(scanWorktrees(repo).byName.busy.blockers, ['in use']));
 }));
 
 test('ignored files that would be deleted are listed', () => withRepository(repo => {
@@ -144,7 +132,7 @@ test('a worktree Git knows through a link is still recognised as one to leave al
     // Its folder was moved, and a link left where it was.
     const moved = `${repo.root}/moved`;
     output(['mv', `${repo.projects}/app-worktrees`, moved]);
-    Gio.File.new_for_path(`${repo.projects}/app-worktrees`).make_symbolic_link(moved, null);
+    link(`${repo.projects}/app-worktrees`, moved);
 
     assertEqual(Object.keys(scanWorktrees(repo).byName), ['kept']);
     assertEqual(scanWorktrees(repo).byName.kept.details.path, kept);
@@ -158,7 +146,7 @@ test('scanning does not run a repository file system monitor', () => withReposit
 
     scanWorktrees(repo);
 
-    assertEqual(GLib.file_test(marker, GLib.FileTest.EXISTS), false);
+    assertEqual(exists(marker), false);
 }));
 
 test('a broken repository is reported and the others are still scanned', () => withRepository(repo => {
@@ -213,7 +201,7 @@ test('an unmerged worktree left for 30 days is pointed out, and still never offe
     repo.commit(path, 'idea.txt');
     repo.addMergedWorktree('done');
     const day = 24 * 60 * 60;
-    const today = GLib.DateTime.new_now_utc().to_unix();
+    const today = now();
     const scanAt = days => {
         const report = worktreeCleaner({
             loadConfig: () => ({projectFolders: [repo.projects], ignore: []}),

@@ -18,6 +18,8 @@ const peer = /\.\/[\w-]+\.js/;
 const domain = /\.\.\/domain\/[\w-]+\.js/;
 const engineDomain = /\.\.\/engine\/domain\/[\w-]+\.js/;
 
+const gnomeOnly = '^(?:gi:|resource:|system$|gettext$|cairo$)';
+
 function allowOnly(...imports) {
     const allowed = imports.map(pattern => pattern.source).join('|');
     return {
@@ -40,7 +42,7 @@ export default [
         languageOptions: {sourceType: 'module', globals: gjsGlobals},
     },
     {
-        files: ['eslint.config.js'],
+        files: ['eslint.config.js', 'desktop/**', 'tests/desktop/**', 'tests/platform/node.js'],
         languageOptions: {globals: globals.node},
     },
     {
@@ -64,6 +66,38 @@ export default [
     {
         files: ['extension/engine/app/**', 'extension/engine/cleaners/**'],
         rules: allowOnly(peer, domain),
+    },
+    {
+        files: ['extension/engine/cli.js'],
+        rules: allowOnly(/\.\/domain\/[\w-]+\.js/),
+    },
+    {
+        // GJS and Node.js both run these.
+        files: ['extension/engine/{domain,app,cleaners}/**', 'extension/engine/cli.js', 'tests/engine/**'],
+        languageOptions: {
+            globals: {ARGV: 'off', log: 'off', logError: 'off', print: 'off', printerr: 'off'},
+        },
+    },
+    {
+        files: ['tests/engine/**'],
+        rules: restrict([{
+            regex: `${gnomeOnly}|^node:|/engine/(?!(?:domain|app|cleaners)/)`,
+            message: 'Both engines run these scenarios. Take the engine from engine-under-test.js and the rest from fixture.js.',
+        }]),
+    },
+    {
+        files: ['desktop/**'],
+        rules: restrict([{
+            regex: `${gnomeOnly}|/extension/(?!engine/(?:domain|app|cleaners)/|engine/cli\\.js$)`,
+            message: 'Node.js can only run the rules, use cases and cleaners of the extension.',
+        }]),
+    },
+    {
+        files: ['desktop/engine/adapters/**'],
+        rules: restrict([{
+            regex: `${gnomeOnly}|/extension/(?!engine/domain/)|/systems?(?:/|\\.js$)`,
+            message: 'These run on every system. What differs belongs in systems/.',
+        }]),
     },
     {
         files: ['extension/monitor/{meters,mood,schedule}.js'],

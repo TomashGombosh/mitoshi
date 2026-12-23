@@ -11,7 +11,7 @@ Mitoshi is a GNOME Shell extension with a wolf that watches a developer's Ubuntu
 | 3 | What can be deleted | Rebuildable items, plus known permanent items |
 | 4 | Administrator cleanups | A small root helper |
 | 5 | Distribution | GNOME Extensions website; helper installed separately |
-| 6 | Engine | Written in GJS and bundled in the extension |
+| 6 | Engine | Written in GJS and bundled in the extension. Its rules and cleaners also run on Node.js, for a desktop app |
 | 7 | Advice | Fixed rules, plus optional AI |
 | 8 | AI data | Totals and names, with home path and username removed |
 | 9 | AI providers | Claude, OpenAI, Gemini, OpenRouter |
@@ -25,7 +25,7 @@ Mitoshi is a GNOME Shell extension with a wolf that watches a developer's Ubuntu
 
 Keep decisions independent of GNOME, subprocesses and file access. The entry points
 supply these operations to the modules that need them. Paths below are relative to
-`extension/`.
+`extension/`, except those that start with `desktop/`.
 
 | Module | Allowed imports |
 |---|---|
@@ -34,11 +34,19 @@ supply these operations to the modules that need them. Paths below are relative 
 | `monitor/meters.js`, `mood.js`, `schedule.js` | Each other and engine domain files |
 | `panel/advice.js` | Engine domain files |
 | `panel/scanner.js` | Panel advice and engine domain files |
+| `engine/cli.js` | Engine domain files |
+| `desktop/engine/adapters/` | Each other, `node:*` and engine domain files |
+| `desktop/engine/systems/` | The adapters above, `node:*` and engine domain files |
+| `desktop/engine/main.js`, `cleaners.js` | Anything in `desktop/engine/`, `node:*`, and from the extension only `engine/domain/`, `app/`, `cleaners/` and `cli.js` |
 
 For example, a cleaner receives filesystem operations from `engine/cleaners.js`.
 The CLI wires cleaners together in `engine/main.js`. In the Shell, `extension.js`
 supplies the engine runner and scan store to the scanner. Keep GIO meter reads
 in `monitor/sources.js` and calculations in `monitor/meters.js`.
+
+`desktop/engine/` is a second engine around the same rules, use cases and cleaners. It
+runs on Node.js, is not part of the ZIP, and takes the same commands and prints the same
+JSON. [Engine operations](engine-operations.md) says what both sets of adapters promise.
 
 Use static imports in the modules above. ESLint checks imports and re-exports
 and rejects dynamic imports there. Keep GTK out of the Shell and Shell UI

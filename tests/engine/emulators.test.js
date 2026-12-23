@@ -1,12 +1,8 @@
-import {emulatorCleaner} from '../../extension/engine/cleaners.js';
-import GLib from 'gi://GLib';
-
-import {openPaths, processPaths} from '../../extension/engine/adapters/processes.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {withFolder, withProcess, write} from '../fixture.js';
+import {emulatorCleaner, openPaths, processPaths} from '../engine-under-test.js';
+import {exists, withFolder, withProcess, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
-const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
 const usedPaths = () => [...processPaths(), ...openPaths()];
 
 const cleanerFor = (home, ignore = []) =>

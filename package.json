@@ -8,6 +8,8 @@
     "validate": "gjs -m scripts/validate-metadata.js",
     "styles": "gjs -m scripts/stylesheets.js",
     "test": "gjs -m tests/run.js",
+    "test:desktop": "node --test \"tests/engine/*.test.js\" \"tests/desktop/**/*.test.js\"",
+    "test:portable": "node --test \"tests/desktop/*.test.js\"",
     "test:ui": "GDK_BACKEND=x11 xvfb-run --auto-servernum gjs -m tests/run.js ui"
   },
   "devDependencies": {
