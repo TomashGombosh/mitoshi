@@ -117,6 +117,9 @@ function environment(home) {
     };
 }
 
+// Items come in the order the disk lists folders in, which no engine promises.
+const inOrder = report => ({...report, findings: report.findings.toSorted((a, b) => a.id.localeCompare(b.id))});
+
 async function ask(engine, home, ...args) {
     const {status, stdout, stderr} = await start([...ENGINES[engine], ...args], {cwd: '/', env: environment(home)});
     assert.deepEqual([status, stderr], [0, ''], `${engine} ${args.join(' ')}`);
@@ -133,7 +136,7 @@ test('both engines report the same items, reasons, sizes and ids', () => withRep
         const [expected] = await ask('gjs', home, 'scan');
         const [actual] = await ask('node', home, 'scan');
 
-        assert.deepEqual(actual, expected);
+        assert.deepEqual(inOrder(actual), inOrder(expected));
         // The comparison says nothing unless each check has something to find.
         assert.deepEqual([...new Set(actual.findings.map(({id}) => id.split(':')[0]))].sort(),
             ['cache', 'emulator', 'image', 'leftover', 'system', 'trash', 'volume', 'worktree']);
@@ -141,7 +144,7 @@ test('both engines report the same items, reasons, sizes and ids', () => withRep
         for (const reason of ['in use', 'has uncommitted changes', 'not merged', 'contains another Git checkout'])
             assert.equal(blockers.includes(reason), true, `${reason}: ${blockers}`);
 
-        const byCheck = lines => Object.fromEntries(lines.map(line => [line.check, line]));
+        const byCheck = lines => Object.fromEntries(lines.map(line => [line.check, inOrder(line)]));
         const expectedLines = await ask('gjs', home, 'scan', '--each');
         const actualLines = await ask('node', home, 'scan', '--each');
         assert.deepEqual(byCheck(actualLines), byCheck(expectedLines));

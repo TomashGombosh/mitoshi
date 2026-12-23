@@ -12,13 +12,13 @@ function timed(action) {
 }
 
 test('commands run at the same time and answer in their own order', () => {
-    const commands = [1, 0.5, 0].map(wait => ({argv: ['sh', '-c', `sleep ${wait}; echo ${wait}`]}));
+    const commands = [1, 0.9, 0.8].map(wait => ({argv: ['sh', '-c', `sleep ${wait}; echo ${wait}`]}));
 
     const together = timed(() => runAll(commands));
     const oneByOne = timed(() => runAll(commands, {limit: 1}));
 
-    assertEqual(together.result.map(answer => answer.stdout.trim()), ['1', '0.5', '0']);
-    assertEqual([together.seconds < 1.4, oneByOne.seconds >= 1.5], [true, true]);
+    assertEqual(together.result.map(answer => answer.stdout.trim()), ['1', '0.9', '0.8']);
+    assertEqual([together.seconds < 2.2, oneByOne.seconds >= 2.7], [true, true]);
 });
 
 test('GitHub is asked about every repository at once', () => withFolder(async root => {

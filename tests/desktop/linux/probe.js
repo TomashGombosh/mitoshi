@@ -28,7 +28,8 @@ export function probe({folders, size, git, repositories, identity}, root) {
         realPath: each(folders.realPath),
         modifiedTime: each(folders.modifiedTime, visible),
         namesIn: each(path => sorted(folders.namesIn(path))),
-        containsGitEntry: each(folders.containsGitEntry),
+        // Not of the whole: there, a `.git` or the closed folder comes first, as the disk lists them.
+        containsGitEntry: each(folders.containsGitEntry, paths.slice(1)),
         containsCheckout: each(git.containsCheckout),
         changedSince: [999999999, 1000000000, 1000000000.9, 1000000001].map(since =>
             answer(() => folders.changedSince(`${root}/dated`, since))),

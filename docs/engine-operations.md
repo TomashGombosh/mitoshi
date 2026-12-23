@@ -24,7 +24,7 @@ None of these follows a link, except `realPath`.
 
 | Operation | Promise |
 |---|---|
-| `findFolders(root, names)` | Folders with one of the names, and `.terraform/providers`. Nothing in `.git`, in `.terraform/modules` or inside a match. Returns `{folders, error}`: what was found counts even when some folders could not be read |
+| `findFolders(root, names)` | Folders with one of the names, and `.terraform/providers`. Nothing in `.git`, in `.terraform/modules` or inside a match. Returns `{folders, error}`, in any order: what was found counts even when some folders could not be read |
 | `isFolder`, `isFile` | What the path itself is. A link is neither |
 | `isPlainFolder(base, relative)` | Whether each part below `base` is a folder and no link |
 | `exists` | Whether something is there, a broken link included |
@@ -61,7 +61,7 @@ device counts.
 |---|---|
 | `git` | Runs `git` without optional locks and without the repository's file-watching program. `removeWorktree` is never forced |
 | `git.containsCheckout(worktree)` | Whether another checkout is inside, leaving out `node_modules` and `.terraform` |
-| `findRepositories(root, {skipUnreadable})` | Checkouts down to four levels. Hidden folders, `node_modules` and links are not entered |
+| `findRepositories(root, {skipUnreadable})` | Checkouts down to four levels, in any order. Hidden folders, `node_modules` and links are not entered |
 | `pullRequests(folders)` | What GitHub knows of each repository's branches, asked at the same time. `null` when it cannot be asked |
 | `podman` | Images and volumes, and their removal by ID or name |
 
