@@ -338,8 +338,8 @@ export class Panel {
         const header = row();
         const words = column({x_expand: true});
         words.add_child(text('Review cleanup', 'mitoshi-title'));
-        words.add_child(text(advice.scanning ? checkedText(advice, now()) : 'Permanent items start unchecked.',
-            'mitoshi-muted'));
+        const start = advice.preselect ? 'Permanent items start unchecked.' : 'Every item starts unchecked.';
+        words.add_child(text(advice.scanning ? checkedText(advice, now()) : start, 'mitoshi-muted'));
         header.add_child(words);
         header.add_child(button('Check again', () => this._scanner.scan(), {sensitive: !advice.scanning}));
         box.add_child(header);

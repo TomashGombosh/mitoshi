@@ -149,7 +149,7 @@ GNOME Shell extension            engine (GJS, subprocess)        root helper (se
 | Podman volumes | Permanent | No |
 | Trash | Permanent | No |
 | Android emulators | Permanent | No |
-| Disabled snap versions (one item) | Permanent | Yes |
+| Earlier versions of snaps in use (one item) | Permanent | Yes |
 | System logs older than 2 weeks (one item) | Permanent | Yes |
 | Downloaded package files (one item) | Rebuildable | Yes |
 
@@ -158,11 +158,16 @@ Mitoshi never deletes them.
 
 ## Safety rules
 
-1. Nothing is deleted without a submit and a confirmation.
-2. Permanent items are never ticked for the user.
+1. Nothing is deleted without a submit and a confirmation. The command line has neither: it removes the IDs it is
+   given.
+2. Permanent items, and items that ask for a password, are never ticked for the user. Items that can be made again are,
+   unless the user turned that off (`preselect` in the settings file) or the settings cannot be read.
 3. Project files are only touched inside the folders the user chose, minus an ignore list. The preferences refuse the
-   whole home folder or disk as a project folder.
-4. A worktree is offered only if it is merged, has no uncommitted changes and is not in use. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
+   whole home folder or disk as a project folder. A project file, cache, emulator or Trash folder is left alone when it
+   lies in an ignored folder or holds one (`leftAlone()` in `engine/domain/paths.js`). Links are followed first, so it
+   does not matter by which name the user chose the folder.
+4. A worktree is offered only if it is merged, has no uncommitted changes, is not in use and holds no folder from the
+   ignore list. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
 5. "In use" means a running process works in the folder or names it; for caches and emulators, also that it holds a
    file there open. Mitoshi's own processes never count: the engine and everything it
    started, including the engines of a scan that runs its checks at the same time.
@@ -171,7 +176,9 @@ Mitoshi never deletes them.
    project file.
 7. The root helper is root-owned, accepts only action names, finds its own targets and asks for the password on every
    run. Its permission (`auth_admin`) allows only an administrator at the computer itself. The engine runs it only when
-   root alone can change it.
+   root alone can change it. Its path is fixed in the code: no setting or environment variable changes it.
+8. A snap turned off with `snap disable` is left alone, with all its versions. snap marks its current version the same
+   way as an earlier one, and removing the only version removes the snap. The engine and the helper both apply this.
 
 ## AI
 
@@ -252,7 +259,7 @@ The first release has three: breathing, blinking and an ear twitch, each on `wat
 
 Confirmed by the owner.
 
-- **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges.
+- **Merged check:** uses the `gh` command when present. Without it, a branch counts as merged only if it came into the default branch through a merge commit, which misses squash and fast-forward merges. Every check asks GitHub, also in the background, so that the notice's total and the panel agree. `askGitHub` in the settings file turns it off for all of them.
 - **Settings file:** chosen folders and the ignore list live in `~/.config/mitoshi-cleaner/config.json`, so the command line works without the extension.
 - **Folder suggestions:** up to eight folders that hold Git checkouts. Home, Desktop, Documents and Downloads are never suggested whole.
 - **Old worktrees:** an unmerged worktree with no commit and no changed file for 30 days is marked `untouched`. It is

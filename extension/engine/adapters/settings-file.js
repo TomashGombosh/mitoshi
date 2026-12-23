@@ -14,12 +14,22 @@ export function parseSettings(contents) {
     return settings;
 }
 
-export function backgroundScans(settings) {
-    const value = settings.backgroundScans ?? true;
+// A setting that is on unless the user turned it off.
+const onUnlessOff = name => settings => {
+    const value = settings[name] ?? true;
     if (typeof value !== 'boolean')
-        throw new Error('"backgroundScans" must be true or false');
+        throw new Error(`"${name}" must be true or false`);
     return value;
-}
+};
+
+/** Whether the extension may check for files to clean in the background. */
+export const backgroundScans = onUnlessOff('backgroundScans');
+
+/** Whether checks may ask GitHub about pull requests. */
+export const askGitHub = onUnlessOff('askGitHub');
+
+/** Whether items that can be made again start ticked. */
+export const preselect = onUnlessOff('preselect');
 
 export function wolfPosition(settings) {
     const value = settings.wolfPosition ?? WOLF_POSITIONS[0];

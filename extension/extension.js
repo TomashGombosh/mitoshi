@@ -10,7 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {backgroundScans, readSettings, wolfPosition} from './engine/adapters/settings-file.js';
+import {backgroundScans, preselect, readSettings, wolfPosition} from './engine/adapters/settings-file.js';
 import {WOLF_POSITIONS, wolfPlace} from './engine/domain/settings.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
@@ -76,6 +76,13 @@ export default class MitoshiCleanerExtension extends Extension {
             },
         });
 
+        // Nothing is ticked for the user while the settings cannot be read.
+        this._preselectWatch = new SettingWatch({
+            pick: preselect,
+            changed: on => this._scanner.preselect(on),
+            failed: () => this._scanner.preselect(false),
+        });
+
         this._meters = systemMeters([...new Set([GLib.get_home_dir(), '/'])]);
         this._notices = new Notices({
             icon: this._icon('mitoshi-howl'),
@@ -107,6 +114,8 @@ export default class MitoshiCleanerExtension extends Extension {
         this._workAreaId = 0;
         this._positionWatch?.destroy();
         this._positionWatch = null;
+        this._preselectWatch?.destroy();
+        this._preselectWatch = null;
         this._background?.destroy();
         this._background = null;
         this._power?.destroy();

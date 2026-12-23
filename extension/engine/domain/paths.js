@@ -5,3 +5,7 @@ export function isWithin(path, folders) {
         return path === folder || path.startsWith(base);
     });
 }
+
+/** Whether to leave `path` alone: it lies in a folder on the ignore list, or holds one. */
+export const leftAlone = (path, ignore) =>
+    isWithin(path, ignore) || ignore.some(kept => isWithin(kept, [path]));

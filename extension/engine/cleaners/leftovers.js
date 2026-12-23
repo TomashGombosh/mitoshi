@@ -1,15 +1,13 @@
 import {createFinding, Kind} from '../domain/finding.js';
 import {LEFTOVER_NAMES, leftoverBlockers, restoreHint} from '../domain/leftover.js';
-import {isWithin} from '../domain/paths.js';
+import {isWithin, leftAlone} from '../domain/paths.js';
 
 // A project with a file changed in this time is being worked on.
 const RECENT_SECONDS = 24 * 60 * 60;
 
 /** The finding for a folder, or null when it is not a disposable leftover. */
 function inspect(path, {folders, git, findingId, sizeBytes, basename, dirname}, {config, now, activity}) {
-    if (!folders.isFolder(path) || !isWithin(path, config.projectFolders) ||
-        // Neither inside an ignored folder, nor holding one.
-        isWithin(path, config.ignore) || config.ignore.some(kept => isWithin(kept, [path])))
+    if (!folders.isFolder(path) || !isWithin(path, config.projectFolders) || leftAlone(path, config.ignore))
         return null;
 
     const parent = dirname(path);

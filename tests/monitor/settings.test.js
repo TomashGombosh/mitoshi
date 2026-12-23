@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 
 import {loadWolfPosition, saveBackgroundScans, saveWolfPosition} from '../../extension/engine/adapters/config.js';
-import {wolfPosition} from '../../extension/engine/adapters/settings-file.js';
+import {preselect, wolfPosition} from '../../extension/engine/adapters/settings-file.js';
 import {SettingWatch} from '../../extension/monitor/settings.js';
 import {sleep, until, watches, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
@@ -63,6 +63,29 @@ test('a file that cannot be used changes nothing until it is right again', () =>
         write(file, '{"wolfPosition": "top-right"}');
         await reaches('top-right');
     });
+}));
+
+test('what to do when the file cannot be used is up to whoever follows it', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    const seen = [];
+    write(file, '{"preselect": true}');
+    const watch = new SettingWatch({pick: preselect, changed: on => seen.push(on), failed: () => seen.push('failed'), path: file});
+    try {
+        await until('the setting', () => seen.at(-1) === true, 5);
+        for (const contents of ['{not json', '{"preselect": "no"}']) {
+            write(file, contents);
+            await until('the failure', () => seen.at(-1) === 'failed', 5);
+            write(file, '{"preselect": true}');
+            await until('the setting again', () => seen.at(-1) === true, 5);
+        }
+        // Not a failure: the read was stopped.
+        seen.length = 0;
+        watch._monitor.emit('changed', null, null, Gio.FileMonitorEvent.CHANGED);
+    } finally {
+        watch.destroy();
+    }
+    await sleep(300);
+    assertEqual(seen, []);
 }));
 
 test('once destroyed, a read under way gives nothing and the file is no longer watched', () => withFolder(async root => {

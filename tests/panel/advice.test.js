@@ -9,6 +9,7 @@ const calm = {pose: 'watch', reasons: []};
 
 function scanned(...lines) {
     const advice = new Advice();
+    advice.preselect = true;
     advice.start();
     lines.forEach(line => advice.add({errors: [], ...line}));
     advice.finish(1000);
@@ -44,6 +45,32 @@ test('only items that can be made again are ticked for the user', () => {
 
     assertEqual(advice.selection.map(finding => finding.id), ['cache:free']);
     assertEqual([advice.selectedBytes, advice.cleanableBytes], [4, 6]);
+});
+
+test('with ticking turned off, only what the user ticks is ticked, and it stays so across scans', () => {
+    const items = [item('cache:a', 'rebuildable', 4), item('cache:b', 'rebuildable', 3), item('worktree:c', 'permanent', 2),
+        item('cache:busy', 'rebuildable', 1, ['in use']), item('folder:videos', 'report', 9)];
+    const advice = scanned({check: 'caches', findings: items});
+    advice.preselect = false;
+    assertEqual([advice.selection, advice.selectedBytes, advice.cleanableBytes], [[], 0, 9]);
+
+    advice.findings.forEach(finding => advice.choose(finding, finding.id !== 'cache:b'));
+    advice.start();
+    advice.add({check: 'caches', findings: [...items, item('cache:new', 'rebuildable', 5)], errors: []});
+    advice.finish(2000);
+    assertEqual(advice.selection.map(finding => finding.id), ['cache:a', 'worktree:c']);
+
+    // What the user chose also outlasts turning it on again and forgetting the findings.
+    advice.preselect = true;
+    assertEqual(advice.selection.map(finding => finding.id), ['cache:new', 'cache:a', 'worktree:c']);
+    advice.reset();
+    assertEqual(advice.preselect, true);
+});
+
+test('nothing starts ticked before the settings are read', () => {
+    const advice = new Advice();
+    advice.add({check: 'caches', findings: [item('cache:a', 'rebuildable', 1)], errors: []});
+    assertEqual(advice.selection, []);
 });
 
 test('locked items and reports can never be ticked', () => {

@@ -43,18 +43,22 @@ function entriesIn(folder) {
  * helper removes: sizes come from listing folders, never from reading files.
  * Only the helper, run through pkexec, removes anything.
  *
- * @param {string} [root] the folder that stands for `/`, for tests
+ * @param {object} [options] for tests
+ * @param {string} [options.root] the folder that stands for `/` in what is listed. It
+ *     never moves the helper: what runs as root is not for a caller to choose.
+ * @param {string} [options.helper]
+ * @param {string} [options.policy] the helper's permission file
+ * @param {(argv: string[]) => {status: number, stdout: string, stderr: string}} [options.run]
  */
-export function systemTool(root = '/') {
-    const at = path => GLib.build_filenamev([root, path]);
-    const [snaps, journal, packages, helper, policy] = ['/var/lib/snapd/snaps', '/var/log/journal',
-        '/var/cache/apt/archives', HELPER_PATH, HELPER_POLICY].map(at);
+export function systemTool({root = '/', helper = HELPER_PATH, policy = HELPER_POLICY, run: start = run} = {}) {
+    const [snaps, journal, packages] = ['/var/lib/snapd/snaps', '/var/log/journal', '/var/cache/apt/archives']
+        .map(path => GLib.build_filenamev([root, path]));
     return {
         /** Disabled snap versions and their sizes, or null where snap is not installed. */
         oldSnaps() {
             if (GLib.find_program_in_path('snap') === null)
                 return null;
-            const result = run(['snap', 'list', '--all']);
+            const result = start(['snap', 'list', '--all']);
             if (result.status !== 0)
                 throw new Error(`snap could not list the installed versions: ${result.stderr.trim()}`);
             return disabledSnaps(result.stdout).map(version => ({
@@ -98,7 +102,7 @@ export function systemTool(root = '/') {
          * @param {string[]} actions
          */
         runHelper(actions) {
-            return run(['pkexec', helper, ...actions]);
+            return start(['pkexec', helper, ...actions]);
         },
     };
 }

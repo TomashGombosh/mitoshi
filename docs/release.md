@@ -42,7 +42,8 @@ line for each check:
 
 - The wolf lets clicks through, moves to each corner as it is saved, and keeps it when a dock appears, the
   primary monitor changes or the screen is unlocked. Light and dark styles both apply.
-- Permanent and locked items start unticked. Leaving the confirmation removes nothing,
+- Permanent and locked items start unticked. With ticking turned off, or settings that cannot be read, every item does,
+  and Submit waits for a tick. Leaving the confirmation removes nothing,
   and confirming removes only the ticked items. A removed worktree's branch stays.
 - The panel says how to get the missing helper and opens its page. Explain starts off. Once set
   up, it shows the request first, and Cancel sends nothing.
@@ -67,8 +68,9 @@ disposable desktop accounts on both versions:
   cleaner processes. The panel submits IDs and the engine rechecks them before removal.
   See [which process loads each file](architecture.md#gnome-review-notes) and
   [how to follow each flow](architecture.md#follow-and-debug-a-flow).
-- `engine/adapters/github.js` can call the signed-in GitHub CLI for pull request
-  state in project folders. Explain is a separate opt-in network feature. Each request
+- `engine/adapters/github.js` calls the GitHub CLI, if it is installed and signed in, for pull request
+  state in project folders. Every check does this, also in the background, unless the user turns it off
+  under **Preferences › Checking**. Explain is a separate opt-in network feature. Each request
   requires a preview and Send. Review [data handling](architecture.md#ai).
 - System cleanup uses `pkexec` with a separately installed root-owned helper.
   Review the [fixed actions and permissions](../helper/README.md).

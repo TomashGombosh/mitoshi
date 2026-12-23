@@ -1,5 +1,5 @@
 import {createFinding, Kind} from '../domain/finding.js';
-import {isWithin} from '../domain/paths.js';
+import {isWithin, leftAlone} from '../domain/paths.js';
 import {isUntouched, latestPullRequest, worktreeBlockers} from '../domain/worktree.js';
 
 function mergeState(repository, {branch, head}, pullRequests, git) {
@@ -66,17 +66,21 @@ function inspect(repository, worktree, {git, findingId, sizeBytes, basename, cha
  * folders.
  *
  * @param {object} dependencies
- * @param {() => {projectFolders: string[], ignore: string[]}} dependencies.loadConfig
+ * @param {() => {projectFolders: string[], ignore: string[]}} dependencies.loadConfig `ignore`
+ *     without links
+ * @param {(path: string) => string} dependencies.realPath
  * @param {(repositories: string[]) => Array<object[]|null>} dependencies.pullRequests the pull
  *     requests of each repository, in the same order
  * @param {() => string[]} dependencies.processPaths
  * @param {() => number} dependencies.now epoch seconds
  */
 export function worktreeCleaner({changedSince, git, findingId, findRepositories, sizeBytes, basename, isDirectory,
-    loadConfig, pullRequests, processPaths, now}) {
+    realPath, loadConfig, pullRequests, processPaths, now}) {
     // Where each finding of the last scan is, so removal never takes a path as input.
     const located = new Map();
     const operations = {git, findingId, sizeBytes, basename, changedSince};
+    // Git remembers where a worktree was added, which may by now be through a link.
+    const isKept = (path, {ignore}) => leftAlone(realPath(path), ignore);
 
     return {
         name: 'worktrees',
@@ -114,7 +118,7 @@ export function worktreeCleaner({changedSince, git, findingId, findRepositories,
 
                             const [main, ...linked] = git.worktrees(checkout);
                             const candidates = linked.filter(worktree =>
-                                !isWithin(worktree.path, config.ignore) &&
+                                !isKept(worktree.path, config) &&
                                 // A deleted folder takes no space.
                                 isDirectory(worktree.path));
                             if (candidates.length > 0)
@@ -146,7 +150,7 @@ export function worktreeCleaner({changedSince, git, findingId, findRepositories,
             const {repository, path} = target;
             const worktree = git.worktrees(repository).slice(1).find(other => other.path === path);
             const config = loadConfig();
-            if (!worktree || isWithin(path, config.ignore))
+            if (!worktree || isKept(path, config))
                 return skip('no longer a worktree to clean');
 
             const current = inspect(repository, worktree, operations,

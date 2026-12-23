@@ -40,6 +40,15 @@ export class Scanner {
         this._watchers.push(changed);
     }
 
+    /** @param {boolean} on whether items that can be made again start ticked */
+    preselect(on) {
+        // Other settings live in the same file: only a change draws the list again.
+        if (this.advice.preselect === on)
+            return;
+        this.advice.preselect = on;
+        this._changed();
+    }
+
     /**
      * Starts a scan, stopping one that runs.
      *

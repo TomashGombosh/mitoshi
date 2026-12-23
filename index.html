@@ -58,7 +58,7 @@ nano "${XDG_CONFIG_HOME:-$HOME/.config}/mitoshi-cleaner/config.json"</pre>
 <h3>3. Inspect the report</h3>
 <pre>gjs -m extension/engine/main.js scan</pre>
 <p>Read <code>errors</code> first. A failed check can leave a project out of the results. Then review <code>findings</code> for worktrees, sizes and blockers. A finding is a reason to look closer, not permission to delete.</p>
-<p>If the GitHub CLI is available, the scanner can query GitHub for pull request history. Otherwise it uses Git history, which may miss squash merges. Review local paths before sharing a report.</p>
+<p>If the GitHub CLI is installed and signed in, the scanner asks GitHub for pull request history. Add <code>"askGitHub": false</code> to the configuration to stop that. It then uses Git history, which may miss squash merges. Review local paths before sharing a report.</p>
 <p>The report also covers eligible dependency and build folders such as <code>node_modules</code>, <code>dist</code> and <code>.terraform/providers</code>. Read the rebuild instructions before removing one. A project in use or changed within 24 hours is protected.</p><details><summary>Optional · Remove a linked worktree</summary>
 <p><strong>Running clean removes files immediately.</strong> There is no second prompt. Inspect the worktree and the ignored files in the report. Back up any local secrets, build inputs or other files you need. If you have doubts, stop after the scan.</p>
 <p>For an eligible worktree with no blockers, replace the placeholder below with the complete ID from the latest scan, including the <code>worktree:</code> prefix. Never supply a path.</p>

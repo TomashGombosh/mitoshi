@@ -3,6 +3,7 @@ import GLib from 'gi://GLib';
 import {loadConfig, saveConfig} from '../../extension/engine/adapters/config.js';
 import {addFolder, expandHome, folderProblem, removeFolder, shortenHome, WOLF_POSITIONS, wolfPlace}
     from '../../extension/engine/domain/settings.js';
+import {leftAlone} from '../../extension/engine/domain/paths.js';
 import {suggestFolders} from '../../extension/engine/domain/suggest.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, assertFails, test} from '../harness.js';
@@ -14,6 +15,15 @@ test('the home folder is written as ~', () => {
         ['/h/me', '/h/me/code', '/srv/~x', '~other']);
     assertEqual(['/h/me', '/h/me/code', '/h/meant'].map(path => shortenHome(path, '/h/me')),
         ['~', '~/code', '/h/meant']);
+});
+
+test('a folder is left alone inside one to ignore, and when it holds one', () => {
+    const ignore = ['/h/me/keep', '/h/me/code/app/secret'];
+    assertEqual(['/h/me/keep', '/h/me/keep/a', '/h/me/code/app', '/h/me', '/'].map(path => leftAlone(path, ignore)),
+        [true, true, true, true, true]);
+    assertEqual(['/h/me/keeper', '/h/me/code/app/secrets', '/h/me/code/other'].map(path => leftAlone(path, ignore)),
+        [false, false, false]);
+    assertEqual(leftAlone('/h/me/keep', []), false);
 });
 
 test('the whole home folder or disk cannot be a project folder', () => {

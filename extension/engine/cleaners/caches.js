@@ -1,6 +1,6 @@
 import {isNpmWriting} from '../domain/commands.js';
 import {createFinding, Kind} from '../domain/finding.js';
-import {isWithin} from '../domain/paths.js';
+import {isWithin, leftAlone} from '../domain/paths.js';
 
 // `folder` is relative to the home folder. A process anywhere in `usedIn` means
 // the cache is in use.
@@ -43,9 +43,7 @@ export function cacheCleaner({folders, findingId, sizeBytes, home, loadConfig, u
 
     function inspect(cache) {
         const path = `${home}/${cache.folder}`;
-        const {ignore} = loadConfig();
-        if (!folders.isPlainFolder(home, cache.folder) ||
-            ignore.some(kept => isWithin(path, [kept]) || isWithin(kept, [path])))
+        if (!folders.isPlainFolder(home, cache.folder) || leftAlone(path, loadConfig().ignore))
             return null;
 
         const size = sizeBytes(path);

@@ -77,6 +77,23 @@ test('removal checks again after the scan', () => withRepository(repo => {
     }
 }));
 
+test('a worktree that holds a folder ignored since the scan stays', () => withRepository(repo => {
+    const holder = repo.addMergedWorktree('holder');
+    const ignore = [];
+    const cleaner = worktreeCleaner({
+        loadConfig: () => ({projectFolders: [repo.projects], ignore}),
+        pullRequests: noPullRequests,
+        processPaths,
+    });
+    const finding = findingFor(cleaner, holder);
+    assertEqual(finding.blockers, []);
+
+    ignore.push(`${holder}/keep`);
+
+    assertEqual(cleaner.remove(finding), {removed: false, reason: 'no longer a worktree to clean'});
+    assertEqual(exists(holder), true);
+}));
+
 test('untracked files block removal even if Git is set to hide them', () => withRepository(async repo => {
     repo.git(repo.app, 'config', 'status.showUntrackedFiles', 'no');
     const path = repo.addMergedWorktree('hidden');
