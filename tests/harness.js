@@ -1,8 +1,13 @@
-// A minimal test runner: Ubuntu does not package a GJS test framework.
+// A minimal test runner: Ubuntu does not package a GJS test framework. Under
+// Node.js its own runner is used.
+import {onNode} from './platform.js';
+
 export const tests = [];
 
+const register = onNode ? (await import('node:test')).test : (name, run) => tests.push({name, run});
+
 export function test(name, run) {
-    tests.push({name, run});
+    register(name, () => run());
 }
 
 export function assertEqual(actual, expected) {

@@ -1,15 +1,8 @@
-import {worktreeCleaner} from '../../extension/engine/cleaners.js';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {removeWorktree} from '../../extension/engine/adapters/git.js';
-import {processPaths} from '../../extension/engine/adapters/processes.js';
-import {output} from '../../extension/engine/adapters/run.js';
 import {clean} from '../../extension/engine/app/clean.js';
-import {noPullRequests, withRepository, write} from '../fixture.js';
+import {output, processPaths, removeWorktree, worktreeCleaner} from '../engine-under-test.js';
+import {exists, noPullRequests, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, assertFails, test} from '../harness.js';
 
-const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
 
 function cleanerFor({projects}) {
     return worktreeCleaner({
@@ -56,7 +49,7 @@ test('an id from before a change no longer removes anything', () => withReposito
     assertEqual([exists(withNewSecret), exists(withNewCommit)], [true, true]);
 }));
 
-test('removal checks again after the scan', () => withRepository(repo => {
+test('removal checks again after the scan', () => withRepository(async repo => {
     const busy = repo.addMergedWorktree('busy');
     const dirty = repo.addMergedWorktree('dirty');
     const cleaner = cleanerFor(repo);
@@ -64,17 +57,11 @@ test('removal checks again after the scan', () => withRepository(repo => {
     const byPath = path => findings.find(finding => finding.details.path === path);
 
     write(`${dirty}/notes.txt`, 'unsaved');
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
-    launcher.set_cwd(busy);
-    const sleeper = launcher.spawnv(['sleep', '60']);
-    try {
+    await withProcess(['sleep', '60'], {cwd: busy}, () => {
         assertEqual(cleaner.remove(byPath(busy)), {removed: false, reason: 'in use'});
         assertEqual(cleaner.remove(byPath(dirty)), {removed: false, reason: 'has uncommitted changes'});
         assertEqual([exists(busy), exists(dirty)], [true, true]);
-    } finally {
-        sleeper.force_exit();
-        sleeper.wait(null);
-    }
+    });
 }));
 
 test('a worktree that holds a folder ignored since the scan stays', () => withRepository(repo => {

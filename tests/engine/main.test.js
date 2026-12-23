@@ -1,32 +1,27 @@
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {run} from '../../extension/engine/adapters/run.js';
-import {fakePodman, withFolder, withProcess, withRepository, write} from '../fixture.js';
+import {engineCommand, engineUsage, run, script} from '../engine-under-test.js';
+import {
+    exists, fakePodman, link, makeFolder, sleep, withFolder, withProcess, withRepository, write, writeProgram,
+} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
-
-const [main] = GLib.filename_from_uri(
-    GLib.uri_resolve_relative(import.meta.url, '../../extension/engine/main.js', GLib.UriFlags.NONE));
+import {ownId, processors, variable} from '../platform.js';
 
 // The engine gets a home folder of its own, an empty system and a stand-in
 // Podman and snap, so the test never looks at, let alone cleans, the user's files.
 function runEngineWith(home, {variables = {}, cwd} = {}, ...args) {
     fakePodman(`${home}/bin`);
-    write(`${home}/bin/snap`, '#!/bin/sh\necho "Name  Version  Rev  Tracking  Publisher  Notes"\n');
-    run(['chmod', '755', `${home}/bin/snap`]);
-    const {status, stdout, stderr} = run(['gjs', '-m', main, ...args], {cwd, env: {
+    writeProgram(`${home}/bin/snap`, '#!/bin/sh\necho "Name  Version  Rev  Tracking  Publisher  Notes"\n');
+    const {status, stdout, stderr} = run([...engineCommand, ...args], {cwd, env: {
         MITOSHI_SYSTEM_ROOT: `${home}/system`,
         HOME: home,
         XDG_CONFIG_HOME: `${home}/.config`,
         XDG_DATA_HOME: `${home}/.local/share`,
-        PATH: `${home}/bin:${GLib.getenv('PATH')}`,
+        PATH: `${home}/bin:${variable('PATH')}`,
         ...variables,
     }});
     return {succeeded: status === 0, stdout: stdout.trim(), stderr: stderr.trim()};
 }
 
 const runEngine = (home, ...args) => runEngineWith(home, {}, ...args);
-const ownId = () => String(new Gio.Credentials().get_unix_pid());
 
 const noFolders = ['worktrees', 'leftovers'].map(cleaner => ({cleaner, message: 'No project folders are chosen yet'}));
 
@@ -58,8 +53,8 @@ test('the engine sees that a running program holds a cache open', () => withFold
 }));
 
 test('the engine suggests folders that hold checkouts', () => withFolder(home => {
-    GLib.mkdir_with_parents(`${home}/code/app/.git`, 0o755);
-    GLib.mkdir_with_parents(`${home}/Documents/notes/.git`, 0o755);
+    makeFolder(`${home}/code/app/.git`);
+    makeFolder(`${home}/Documents/notes/.git`);
 
     assertEqual(JSON.parse(runEngine(home, 'suggest').stdout), {folders: [
         {path: `${home}/code`, checkouts: 1},
@@ -78,7 +73,6 @@ test('one kind of item can be scanned alone', () => withFolder(home => {
 }));
 
 test('a folder to leave alone is recognised by whatever name the user gave it', () => withFolder(root => {
-    const link = (path, target) => Gio.File.new_for_path(path).make_symbolic_link(target, null);
     const home = `${root}/disk/home`;
     write(`${home}/.npm/_cacache/content`, 'x');
     write(`${home}/.gradle/caches/content`, 'x');
@@ -104,13 +98,12 @@ test('GitHub is asked unless that is turned off, and never when the setting cann
     const home = `${repo.root}/home`;
     const marker = `${repo.root}/asked`;
     const path = repo.addMergedWorktree('done');
-    write(`${home}/bin/gh`, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
-    run(['chmod', '755', `${home}/bin/gh`]);
+    writeProgram(`${home}/bin/gh`, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
     const engine = (settings, ...args) => {
         run(['rm', '-f', marker]);
         write(`${home}/.config/mitoshi-cleaner/config.json`, JSON.stringify({projectFolders: [repo.projects], ...settings}));
         const report = JSON.parse(runEngine(home, ...args).stdout);
-        return {...report, asked: GLib.file_test(marker, GLib.FileTest.EXISTS)};
+        return {...report, asked: exists(marker)};
     };
     const shown = ({findings, errors, asked}) =>
         [findings.map(({details, blockers}) => [details.path, details.mergeCheck, blockers]), errors, asked];
@@ -152,18 +145,17 @@ test('cleaning can print each item before and after', () => withFolder(home => {
         ['checking', null], ['removing', 'npm cache'], ['removed', 'npm cache'], ['skipped', null], ['done', null]]);
     assertEqual([events[1].index, events[1].total], [0, 2]);
     assertEqual([events.at(-1).removed.length, events.at(-1).skipped.length], [1, 1]);
-    assertEqual(GLib.file_test(`${home}/.npm/_cacache`, GLib.FileTest.EXISTS), false);
+    assertEqual(exists(`${home}/.npm/_cacache`), false);
 }));
 
 test('programs started by Mitoshi never count as using a folder', () => withFolder(async home => {
     write(`${home}/.npm/_cacache/content`, 'x');
     const blockers = variables =>
         JSON.parse(runEngineWith(home, {variables}, 'scan', 'cache').stdout).findings[0].blockers;
-    const test = ownId();
 
     await withProcess(['sleep', '60'], {cwd: `${home}/.npm/_cacache`}, () => {
         // This test starts the engine, as an engine scanning in parallel does.
-        assertEqual(blockers({MITOSHI_ENGINE_PID: test}), []);
+        assertEqual(blockers({MITOSHI_ENGINE_PID: String(ownId())}), []);
         assertEqual(blockers({}), ['in use']);
         // Believed only from the engine's own parent.
         assertEqual(blockers({MITOSHI_ENGINE_PID: '1'}), ['in use']);
@@ -181,17 +173,17 @@ test('the engines of a parallel scan do not count each other as using a folder',
 
 test('the engine lists the programs using the most processor and memory', () => withFolder(async home => {
     // Busy for the whole second the engine measures, with half a gigabyte of its own.
-    const busy = ['gjs', '-c', "const block = new Uint8Array(512 * 1024 * 1024).fill(1); " +
-        "for (;;) block[Math.floor(Math.random() * block.length)]++;"];
+    const busy = script.argv("const block = new Uint8Array(512 * 1024 * 1024).fill(1); " +
+        "for (;;) block[Math.floor(Math.random() * block.length)]++;");
 
-    await withProcess(busy, {}, () => {
-        GLib.usleep(1500000);
+    await withProcess(busy, {}, async () => {
+        await sleep(1500);
         const {cpu, memory} = JSON.parse(runEngine(home, 'programs').stdout);
 
-        const gjs = cpu.find(program => program.name === 'gjs');
+        const listed = cpu.find(program => program.name === script.name);
         assertEqual([cpu.length <= 5, memory.length <= 5], [true, true]);
-        assertEqual(gjs.percent > 100 / 2 / GLib.get_num_processors(), true);
-        assertEqual(memory.find(program => program.name === 'gjs').bytes >= 512 * 1024 * 1024, true);
+        assertEqual(listed.percent > 100 / 2 / processors(), true);
+        assertEqual(memory.find(program => program.name === script.name).bytes >= 512 * 1024 * 1024, true);
     });
 }));
 
@@ -210,6 +202,6 @@ test('the engine refuses unknown commands and path arguments', () => withFolder(
         const result = runEngine(home, ...args);
         assertEqual(result.succeeded, false);
         assertEqual(result.stdout, '');
-        assertEqual(result.stderr, 'Usage: gjs -m main.js scan [kind | --each] | clean [--each] <id>... | suggest | programs');
+        assertEqual(result.stderr, engineUsage);
     }
 }));

@@ -1,8 +1,11 @@
 // Throwaway folders and repositories, isolated from the user's Git settings.
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
+import {
+    exists, link, makeFolder, onNode, read, removeAll, setVariable, sleep, startProgram, temporaryFolder, variable, write,
+} from './platform.js';
 
-import {output} from '../extension/engine/adapters/run.js';
+const {output} = await import(`../${onNode ? 'desktop' : 'extension'}/engine/adapters/run.js`);
+
+export {exists, link, makeFolder, read, sleep, write};
 
 for (const [name, value] of Object.entries({
     GIT_CONFIG_GLOBAL: '/dev/null',
@@ -12,12 +15,10 @@ for (const [name, value] of Object.entries({
     GIT_COMMITTER_NAME: 'Test',
     GIT_COMMITTER_EMAIL: 'test@example.invalid',
 }))
-    GLib.setenv(name, value, true);
+    setVariable(name, value);
 
-export const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-    resolve();
-    return GLib.SOURCE_REMOVE;
-}));
+/** The time in epoch seconds. */
+export const now = () => Math.floor(Date.now() / 1000);
 
 /** Waits for `condition` to give something true, and returns it. */
 export async function until(what, condition, seconds = 20) {
@@ -32,15 +33,26 @@ export async function until(what, condition, seconds = 20) {
 
 /** Whether the kernel watches a folder for this process, as a file monitor asks it to. */
 export function watches(folder) {
-    const inode = Gio.File.new_for_path(folder).query_info('unix::inode', Gio.FileQueryInfoFlags.NONE, null)
-        .get_attribute_uint64('unix::inode').toString(16);
+    const inode = Number(output(['stat', '--format=%i', '--', folder])).toString(16);
     return output(['sh', '-c', 'cat /proc/$PPID/fdinfo/* 2>/dev/null; true'])
         .split('\n').some(line => line.startsWith('inotify ') && line.split(' ').includes(`ino:${inode}`));
 }
 
-export function write(path, text) {
-    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-    GLib.file_set_contents(path, text);
+/** Puts a stand-in program, a shell script, where `path` says. */
+export function writeProgram(path, text) {
+    write(path, text);
+    output(['chmod', '755', path]);
+}
+
+/** Runs `use` with a variable of this process set to something else. */
+export async function withVariable(name, value, use) {
+    const before = variable(name);
+    setVariable(name, value);
+    try {
+        await use();
+    } finally {
+        setVariable(name, before);
+    }
 }
 
 /** A stand-in for GitHub that knows no pull requests. */
@@ -48,27 +60,21 @@ export const noPullRequests = repositories => repositories.map(() => null);
 
 /** Runs `use` with an empty temporary folder, then removes it. */
 export async function withFolder(use) {
-    const root = GLib.Dir.make_tmp('mitoshi-test-XXXXXX');
+    const root = temporaryFolder();
     try {
         await use(root);
     } finally {
-        output(['rm', '-rf', '--', root]);
+        removeAll(root);
     }
 }
 
 /** Runs `use` while another program is running, then stops it. */
-export async function withProcess(argv, {cwd, stdin} = {}, use) {
-    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
-    if (cwd)
-        launcher.set_cwd(cwd);
-    if (stdin)
-        launcher.set_stdin_file_path(stdin);
-    const process = launcher.spawnv(argv);
+export async function withProcess(argv, options, use) {
+    const program = startProgram(argv, options);
     try {
-        await use(process.get_identifier());
+        await use(program.pid);
     } finally {
-        process.force_exit();
-        process.wait(null);
+        await program.stop();
     }
 }
 
@@ -92,15 +98,11 @@ esac
 /** Puts a stand-in `podman` in `folder`. */
 export function fakePodman(folder) {
     const program = `${folder}/podman`;
-    write(program, PODMAN);
-    output(['chmod', '755', program]);
+    writeProgram(program, PODMAN);
     return {
         program,
         set: (name, value) => write(`${folder}/${name}`, typeof value === 'string' ? value : JSON.stringify(value)),
-        calls() {
-            const [, contents] = GLib.file_get_contents(`${folder}/calls`);
-            return new TextDecoder().decode(contents).trim().split('\n');
-        },
+        calls: () => read(`${folder}/calls`).trim().split('\n'),
     };
 }
 
@@ -109,7 +111,7 @@ export function fakePodman(folder) {
  * `use`, then removes everything.
  */
 export async function withRepository(use) {
-    const root = GLib.Dir.make_tmp('mitoshi-test-XXXXXX');
+    const root = temporaryFolder();
     const projects = `${root}/projects`;
     const app = `${projects}/app`;
     const git = (directory, ...args) => output(['git', '-C', directory, ...args]).trim();
@@ -147,6 +149,6 @@ export async function withRepository(use) {
 
         await use({root, projects, app, git, commit, merge, addWorktree, addMergedWorktree});
     } finally {
-        output(['rm', '-rf', '--', root]);
+        removeAll(root);
     }
 }

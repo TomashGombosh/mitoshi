@@ -1,9 +1,7 @@
-import {largeFolderCleaner} from '../../extension/engine/cleaners.js';
-import GLib from 'gi://GLib';
-
 import {clean} from '../../extension/engine/app/clean.js';
 import {largeFolders, outermost, withinLevels, withoutFolders} from '../../extension/engine/domain/large-folders.js';
-import {withFolder, write} from '../fixture.js';
+import {largeFolderCleaner} from '../engine-under-test.js';
+import {exists, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 const MEGABYTE = 1024 * 1024;
@@ -50,5 +48,5 @@ test('large folders are reported, without what is covered, chosen or ignored', (
     assertEqual(report.removed, []);
     assertEqual(report.skipped.map(item => item.reason),
         findings.map(() => 'Mitoshi only reports this, it never removes it'));
-    assertEqual(GLib.file_test(`${home}/videos/file`, GLib.FileTest.EXISTS), true);
+    assertEqual(exists(`${home}/videos/file`), true);
 }));

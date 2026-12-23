@@ -1,6 +1,5 @@
-import {imageCleaner, volumeCleaner} from '../../extension/engine/cleaners.js';
-import {podmanTool} from '../../extension/engine/adapters/podman.js';
 import {clean} from '../../extension/engine/app/clean.js';
+import {imageCleaner, podmanTool, volumeCleaner} from '../engine-under-test.js';
 import {fakePodman, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 

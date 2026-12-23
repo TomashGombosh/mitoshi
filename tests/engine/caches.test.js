@@ -1,14 +1,9 @@
-import {cacheCleaner} from '../../extension/engine/cleaners.js';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {openPaths, processCommands, processPaths} from '../../extension/engine/adapters/processes.js';
 import {clean} from '../../extension/engine/app/clean.js';
 import {isNpmWriting} from '../../extension/engine/domain/commands.js';
-import {withFolder, withProcess, write} from '../fixture.js';
+import {cacheCleaner, openPaths, processCommands, processPaths} from '../engine-under-test.js';
+import {exists, link, read, until, withFolder, withProcess, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
-const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
 const usedPaths = () => [...processPaths(), ...openPaths()];
 
 function cleanerFor(home, {ignore = [], commands = () => []} = {}) {
@@ -43,8 +38,8 @@ test('the caches are removed and their neighbours stay', () => withFolder(async 
 test('an ignored cache, or one behind a link, is not offered', () => withFolder(home => {
     write(`${home}/elsewhere/content`, 'x');
     write(`${home}/.gradle/caches/library.jar`, 'x');
-    GLib.mkdir_with_parents(`${home}/.npm`, 0o755);
-    Gio.File.new_for_path(`${home}/.npm/_cacache`).make_symbolic_link(`${home}/elsewhere`, null);
+    write(`${home}/.npm/_logs/debug.log`, 'x');
+    link(`${home}/.npm/_cacache`, `${home}/elsewhere`);
 
     assertEqual(cleanerFor(home, {ignore: [`${home}/.gradle`]}).scan(), {findings: [], errors: []});
 }));
@@ -70,11 +65,8 @@ test('an npm that is installing keeps its cache', () => withFolder(async home =>
     const cleaner = cleanerFor(home, {commands: processCommands});
 
     // bash renames the program it starts, as npm renames itself.
-    await withProcess(['bash', '-c', 'exec -a "npm ci" sleep 60'], {}, pid => {
-        const started = () => String.fromCharCode(...GLib.file_get_contents(`/proc/${pid}/cmdline`)[1])
-            .startsWith('npm ci');
-        for (let tries = 0; !started() && tries < 500; tries++)
-            GLib.usleep(10000);
+    await withProcess(['bash', '-c', 'exec -a "npm ci" sleep 60'], {}, async pid => {
+        await until('the program to be renamed', () => read(`/proc/${pid}/cmdline`).startsWith('npm ci'));
 
         assertEqual(blockers(cleaner)['npm cache'], ['in use']);
     });

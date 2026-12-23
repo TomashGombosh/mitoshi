@@ -3,9 +3,9 @@ import System from 'system';
 
 import {tests} from './harness.js';
 
-// `engine`, `monitor`, `panel` and `helper` need only GJS (and dpkg-deb); `ui`
-// also needs a display.
-const suites = System.programArgs.length > 0 ? System.programArgs : ['engine', 'monitor', 'panel', 'helper'];
+// `ui` also needs a display; the others need only GJS (and dpkg-deb). Node.js runs
+// `engine` too, against the engine in desktop/.
+const suites = System.programArgs.length > 0 ? System.programArgs : ['engine', 'settings', 'monitor', 'panel', 'helper'];
 for (const suite of suites) {
     const directory = Gio.File.new_for_uri(import.meta.url).get_parent().get_child(suite);
     const entries = directory.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);

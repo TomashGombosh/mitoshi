@@ -1,15 +1,11 @@
-import {systemCleaner} from '../../extension/engine/cleaners.js';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-
-import {output} from '../../extension/engine/adapters/run.js';
-import {systemTool} from '../../extension/engine/adapters/system.js';
 import {clean} from '../../extension/engine/app/clean.js';
 import {mayBePreselected} from '../../extension/engine/domain/finding.js';
 import {disabledSnaps, HELPER_PATH, HELPER_POLICY, helperProblem, helperResults, isArchivedJournal, listed, NOT_INSTALLED}
     from '../../extension/engine/domain/system.js';
-import {withFolder, write} from '../fixture.js';
+import {output, systemCleaner, systemTool} from '../engine-under-test.js';
+import {link, withFolder, withVariable, write, writeProgram} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
+import {ownUser, variable} from '../platform.js';
 
 const DAY = 24 * 60 * 60;
 const NOW = 1_800_000_000;
@@ -239,22 +235,20 @@ test('the system is read from folders, and the helper as it is, never through a 
     assertEqual(tool.packageFiles().map(file => file.name), ['tool_1.0_amd64.deb']);
     assertEqual(tool.installed().helper, null);
 
-    write(`${root}/usr/libexec/real-helper`, '#!/bin/sh\n');
-    output(['chmod', '755', `${root}/usr/libexec/real-helper`]);
-    Gio.File.new_for_path(`${root}${HELPER_PATH}`).make_symbolic_link(`${root}/usr/libexec/real-helper`, null);
+    writeProgram(`${root}/usr/libexec/real-helper`, '#!/bin/sh\n');
+    link(`${root}${HELPER_PATH}`, `${root}/usr/libexec/real-helper`);
     assertEqual(tool.installed().helper.type, 'link');
 
     output(['mv', `${root}/usr/libexec/real-helper`, `${root}${HELPER_PATH}`]);
     write(`${root}${HELPER_POLICY}`, '<policyconfig/>');
     const {helper: found, policy} = tool.installed();
-    assertEqual([found.type, found.mode & 0o777, found.uid === new Gio.Credentials().get_unix_user(), policy],
+    assertEqual([found.type, found.mode & 0o777, found.uid === ownUser(), policy],
         ['file', 0o755, true, true]);
 }));
 
 test('what is run as root does not move with the folder that is listed', () => withFolder(root => {
     // Everything a stand-in helper would need, where the variable points.
-    write(`${root}${HELPER_PATH}`, '#!/bin/sh\n');
-    output(['chmod', '755', `${root}${HELPER_PATH}`]);
+    writeProgram(`${root}${HELPER_PATH}`, '#!/bin/sh\n');
     write(`${root}${HELPER_POLICY}`, '<policyconfig/>');
     write(`${root}/var/cache/apt/archives/tool_1.0_amd64.deb`, 'x');
     const started = [];
@@ -269,17 +263,11 @@ test('what is run as root does not move with the folder that is listed', () => w
     assertEqual([tool.runHelper(['logs']), started], [answer, [['pkexec', '/usr/libexec/mitoshi-cleaner-helper', 'logs']]]);
 }));
 
-test('the size of an old snap version is its file\'s', () => withFolder(root => {
-    write(`${root}/bin/snap`, `#!/bin/sh\nprintf '%s\\n' '${LISTING.split('\n').slice(0, 3).join("' '")}'\n`);
-    output(['chmod', '755', `${root}/bin/snap`]);
+test('the size of an old snap version is its file\'s', () => withFolder(async root => {
+    writeProgram(`${root}/bin/snap`, `#!/bin/sh\nprintf '%s\\n' '${LISTING.split('\n').slice(0, 3).join("' '")}'\n`);
     write(`${root}/var/lib/snapd/snaps/core22_1748.snap`, 'x'.repeat(5000));
     const tool = systemTool({root});
-    const path = GLib.getenv('PATH');
-    GLib.setenv('PATH', `${root}/bin:${path}`, true);
-    try {
+    await withVariable('PATH', `${root}/bin:${variable('PATH')}`, () =>
         assertEqual(tool.oldSnaps().map(({name, revision, sizeBytes}) => [name, revision, sizeBytes >= 5000]),
-            [['core22', '1748', true]]);
-    } finally {
-        GLib.setenv('PATH', path, true);
-    }
+            [['core22', '1748', true]]));
 }));
