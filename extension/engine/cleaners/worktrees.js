@@ -67,7 +67,7 @@ function inspect(repository, worktree, {git, findingId, sizeBytes, basename, cha
  *
  * @param {object} dependencies
  * @param {() => {projectFolders: string[], ignore: string[]}} dependencies.loadConfig `ignore`
- *     without links
+ *     also without links
  * @param {(path: string) => string} dependencies.realPath
  * @param {(repositories: string[]) => Array<object[]|null>} dependencies.pullRequests the pull
  *     requests of each repository, in the same order

@@ -94,6 +94,10 @@ test('a folder to leave alone is recognised by whatever name the user gave it', 
     assertEqual(offered(`${root}/home`, ['~/.npm']), ['Gradle cache']);
     // The folder was chosen through a link.
     assertEqual(offered(home, ['~/gradle']), ['npm cache']);
+    // The folder to leave alone is itself a link, and the cache holds it.
+    write(`${root}/elsewhere/file`, 'x');
+    link(`${home}/.npm/_cacache/keep`, `${root}/elsewhere`);
+    assertEqual(offered(home, ['~/.npm/_cacache/keep']), ['Gradle cache']);
 }));
 
 test('GitHub is asked unless that is turned off, and never when the setting cannot be read', () => withRepository(repo => {

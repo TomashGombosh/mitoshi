@@ -203,8 +203,9 @@ test('GitHub is asked about every repository at once, and each answer is its own
     }).scan();
 
     assertEqual(asked, [[repo.app, other].sort()]);
-    assertEqual(Object.fromEntries(report.findings.map(finding => [finding.details.branch, finding.blockers])),
-        {done: ['not merged'], fix: []});
+    // Repositories come in the order the disk lists them.
+    assertEqual(report.findings.map(finding => [finding.details.branch, finding.blockers]).sort(),
+        [['done', ['not merged']], ['fix', []]]);
 }));
 
 test('an unmerged worktree left for 30 days is pointed out, and still never offered', () => withRepository(repo => {

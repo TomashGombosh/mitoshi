@@ -164,8 +164,8 @@ Mitoshi never deletes them.
    unless the user turned that off (`preselect` in the settings file) or the settings cannot be read.
 3. Project files are only touched inside the folders the user chose, minus an ignore list. The preferences refuse the
    whole home folder or disk as a project folder. A project file, cache, emulator or Trash folder is left alone when it
-   lies in an ignored folder or holds one (`leftAlone()` in `engine/domain/paths.js`). Links are followed first, so it
-   does not matter by which name the user chose the folder.
+   lies in an ignored folder or holds one (`leftAlone()` in `engine/domain/paths.js`). An ignored folder
+   counts by the name the user gave it and by where that leads when links are followed.
 4. A worktree is offered only if it is merged, has no uncommitted changes, is not in use and holds no folder from the
    ignore list. Ignored files that would go with it (such as `.env.local`) are listed first. Branches and stashes are kept. A worktree with another Git checkout inside is not offered.
 5. "In use" means a running process works in the folder or names it; for caches and emulators, also that it holds a

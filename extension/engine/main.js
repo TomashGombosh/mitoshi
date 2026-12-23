@@ -37,11 +37,11 @@ const podman = podmanTool();
 // listed and nothing else: the helper's path is fixed.
 const system = systemTool({root: GLib.getenv('MITOSHI_SYSTEM_ROOT') ?? '/'});
 
-// Without links, as the cleaners name what they find: a folder to leave alone must
-// be recognised by whatever name the user gave it.
+// The cleaners name what they find without links. A folder to leave alone counts by
+// the name the user gave it and by where that leads, as either can lie in a finding.
 const loadConfig = () => {
     const {projectFolders, ignore} = readConfig();
-    return {projectFolders, ignore: ignore.map(realPath)};
+    return {projectFolders, ignore: [...new Set([...ignore, ...ignore.map(realPath)])]};
 };
 // Null is what the adapter answers when GitHub cannot be asked.
 const askedPullRequests = repositories =>
