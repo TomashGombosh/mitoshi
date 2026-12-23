@@ -21,14 +21,43 @@ export const addFolder = (folders, path) => [...new Set([...folders, path])].sor
 
 export const removeFolder = (folders, path) => folders.filter(folder => folder !== path);
 
-/** The corners of the main display the wolf can sit in. The first is where he starts. */
-export const WOLF_POSITIONS = Object.freeze(['bottom-right', 'bottom-left', 'top-right', 'top-left']);
+// The wolf's position is a share, from 0 to 1, of the space he leaves free across and
+// down the work area. So it still fits after the dock, the resolution or the display
+// changes. The corners are its extremes and have names.
+const CORNERS = {
+    'bottom-right': {x: 1, y: 1},
+    'bottom-left': {x: 0, y: 1},
+    'top-right': {x: 1, y: 0},
+    'top-left': {x: 0, y: 0},
+};
 
-/** Where a wolf `size` wide and high sits, kept inside the work area. */
+/** The corners of the main display the wolf can sit in. The first is where he starts. */
+export const WOLF_POSITIONS = Object.freeze(Object.keys(CORNERS));
+
+/**
+ * Where a wolf `size` wide and high stands, kept inside the work area.
+ *
+ * @param {string|{x: number, y: number}} position a corner's name, or shares of the free space
+ */
 export function wolfPlace(position, area, size) {
-    const [vertical, horizontal] = position.split('-');
+    const {x, y} = CORNERS[position] ?? position;
     return {
-        x: area.x + (horizontal === 'left' ? 0 : Math.max(0, area.width - size)),
-        y: area.y + (vertical === 'top' ? 0 : Math.max(0, area.height - size)),
+        x: area.x + Math.round(x * Math.max(0, area.width - size)),
+        y: area.y + Math.round(y * Math.max(0, area.height - size)),
     };
+}
+
+/**
+ * The position that brings the wolf's top left as close to `point` as the work area
+ * allows. Four decimals are enough to give the same pixel back on any display with
+ * less than 10,000 free pixels.
+ *
+ * @returns {string|{x: number, y: number}}
+ */
+export function wolfPositionAt(point, area, size) {
+    const share = (offset, free) => free > 0
+        ? Math.round(Math.min(1, Math.max(0, offset / free)) * 10000) / 10000 : 0;
+    const x = share(point.x - area.x, area.width - size);
+    const y = share(point.y - area.y, area.height - size);
+    return WOLF_POSITIONS.find(name => CORNERS[name].x === x && CORNERS[name].y === y) ?? {x, y};
 }

@@ -57,14 +57,14 @@ preferences still use synchronous configuration reads in their own processes.
 Each class releases what it creates in its own `destroy()`: timers first, then
 signals and file monitors, then actors. Pending reads are cancelled rather than checked against an
 "enabled" flag. Two things outlive `disable()` on purpose: a cleanup that has
-started, in its own process, and a write to the saved scan.
+started, in its own process, and a write to the saved scan or of the wolf's new place.
 
 Three entry points load every JavaScript file in the ZIP:
 
 | Entry point | Process | Loads |
 |---|---|---|
 | `extension.js` | GNOME Shell | `monitor/`, `panel/`, `ui/`, `wolf/` and a few engine files for settings, saved state, the keyring and finding types |
-| `prefs.js` | Preferences | `prefs/`, the provider list and schedule, and the engine files for settings, folders and the keyring |
+| `prefs.js` | Preferences | `prefs/`, the provider list and schedule, the watch on the settings file, and the engine files for settings, folders and the keyring |
 | `engine/main.js` | `gjs -m`, started by the other two | Everything else in `engine/` |
 
 `panel/engine.js` starts the engine for scans, cleanups and program readings, and
@@ -227,10 +227,24 @@ from readings taken every 5 seconds by the extension:
 
 A failed check has no pose yet.
 
-He sits in one corner of the main display's work area, the bottom right unless `wolfPosition` in the settings file says
-otherwise. `wolfPlace()` in `engine/domain/settings.js` decides where that is, again whenever the dock, the top bar or
-the displays change. Preferences save the setting from their own process, so `monitor/settings.js` watches the file and
-he moves at once. The first save on a new computer also creates the folder, which GLib notices only within about
+## Where the wolf sits
+
+He sits in the main display's work area, in the bottom right unless `wolfPosition` in the settings file says otherwise.
+It holds a corner's name, or the share of the free space left of him and above him, from 0 to 1. The corners are the
+four extremes. `wolfPlace()` in `engine/domain/settings.js` turns that into pixels, again whenever the dock, the top bar
+or the displays change, so he can never leave the work area.
+
+Clicks pass through him, so he cannot be dragged as he is. **Move Mitoshi** starts a `WolfMove` (`wolf/move.js`): a
+transparent cover over the whole screen takes all input through `Main.pushModal`, as an open menu does. It ends, and
+gives the input back, when he is dropped, on Esc or a press elsewhere, when a password prompt or the lock screen takes
+the input, when the work area changes, and when the extension is turned off. Only a drop or Enter saves. GNOME Shell's
+own `ui/dnd.js` does not fit: it moves an actor back unless another actor accepts the drop, and takes it out of the layer
+that lets clicks through.
+
+`WolfPlace` (`wolf/place.js`) keeps him in his place and saves a drop with asynchronous GIO, keeping the other settings.
+If the file cannot be read or written, it stays as it is, he goes back and a notification says why. Preferences save the
+setting from their own process. Each side watches the file with `monitor/settings.js`, so he moves at once and an open
+Wolf page follows a drag. The first save on a new computer also creates the folder, which GLib notices only within about
 4 seconds. A file that cannot be read leaves him where he is.
 
 ## Animation

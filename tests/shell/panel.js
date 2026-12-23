@@ -15,7 +15,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {saveWolfPosition} from '../../extension/engine/adapters/config.js';
 import {readText} from '../../extension/engine/adapters/folders.js';
 import {output} from '../../extension/engine/adapters/run.js';
-import {WOLF_POSITIONS} from '../../extension/engine/domain/settings.js';
+import {WOLF_POSITIONS, wolfPlace} from '../../extension/engine/domain/settings.js';
 import {HELPER_DOWNLOAD} from '../../extension/engine/domain/system.js';
 import {fakePodman, sleep, until, watches, withRepository, write} from '../fixture.js';
 import {assertEqual} from '../harness.js';
@@ -71,10 +71,56 @@ function assertClicksPass() {
 
 // ----- The user's hands -----
 
-function virtualKeyboard() {
+function virtualDevice(type) {
     // GNOME 50 reaches the backend through the stage, GNOME 46 through Clutter.
     const backend = global.stage.context?.get_backend?.() ?? Clutter.get_default_backend();
-    return backend.get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+    return backend.get_default_seat().create_virtual_device(type);
+}
+
+const virtualKeyboard = () => virtualDevice(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+
+async function tap(keyboard, key) {
+    for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
+        keyboard.notify_keyval(GLib.get_monotonic_time(), key, state);
+    await sleep(100);
+}
+
+/** A mouse or a finger. Both go down at a point, move to others and go up. */
+async function mouse() {
+    const device = virtualDevice(Clutter.InputDeviceType.POINTER_DEVICE);
+    const now = () => GLib.get_monotonic_time();
+    const button = state => device.notify_button(now(), Clutter.BUTTON_PRIMARY, state);
+    // It starts in the hot corner, whose barriers keep its first move on the top bar. Once
+    // a menu is open, that would switch to the menu of the button it passes.
+    for (const x of [300, 310]) {
+        device.notify_absolute_motion(now(), x, 600);
+        await sleep(100);
+    }
+    return {
+        down: ({x, y}) => {
+            device.notify_absolute_motion(now(), x, y);
+            button(Clutter.ButtonState.PRESSED);
+        },
+        to: ({x, y}) => device.notify_absolute_motion(now(), x, y),
+        up: () => button(Clutter.ButtonState.RELEASED),
+    };
+}
+
+function finger() {
+    const device = virtualDevice(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+    const now = () => GLib.get_monotonic_time();
+    return {
+        down: ({x, y}) => device.notify_touch_down(now(), 0, x, y),
+        to: ({x, y}) => device.notify_touch_motion(now(), 0, x, y),
+        up: () => device.notify_touch_up(now(), 0),
+    };
+}
+
+async function click(pointer, point) {
+    pointer.down(point);
+    await sleep(50);
+    pointer.up();
+    await sleep(100);
 }
 
 /** Presses a control as someone using only the keyboard would. */
@@ -84,9 +130,42 @@ async function press(keyboard, name) {
         return found?.reactive && found;
     });
     target.grab_key_focus();
-    for (const state of [Clutter.KeyState.PRESSED, Clutter.KeyState.RELEASED])
-        keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Return, state);
-    await sleep(100);
+    await tap(keyboard, Clutter.KEY_Return);
+}
+
+// ----- Moving the wolf -----
+
+const settingsText = () => readText(`${SETTINGS}/config.json`);
+const savedPosition = () => JSON.parse(settingsText()).wolfPosition;
+const placeOfWolf = () => (({x, y}) => ({x, y}))(wolves()[0]);
+const offsetBy = ({x, y}, across, down) => ({x: x + across, y: y + down});
+// Where he is held: not in the middle, to see that he does not jump there.
+const GRIP = [90, 120];
+const covers = () => Main.uiGroup.get_children()
+    .filter(actor => actor.get_children().some(child => child.has_style_class_name?.('mitoshi-move-frame')));
+
+/** The menu item, used with the keyboard. Its Enter key must not drop him at once. */
+async function startMoving(keyboard) {
+    await openMenu();
+    await press(keyboard, 'Move Mitoshi');
+    await until('the wolf to be ready', () => covers().length === 1);
+    assertEqual([menu().isOpen, Main.modalCount], [false, 1]);
+}
+
+/** Holds him and takes him to `place`, without letting go. */
+async function carry(pointer, place) {
+    const from = placeOfWolf();
+    pointer.down(offsetBy(from, ...GRIP));
+    await sleep(50);
+    for (const part of [0.3, 0.7, 1]) {
+        pointer.to(offsetBy(from, GRIP[0] + (place.x - from.x) * part, GRIP[1] + (place.y - from.y) * part));
+        await sleep(50);
+    }
+}
+
+function assertNotMoving() {
+    assertEqual([covers().length, Main.modalCount], [0, 0]);
+    assertClicksPass();
 }
 
 /** Makes the other monitor the primary one, as Ubuntu's display settings do. */
@@ -115,6 +194,7 @@ async function switchPrimaryMonitor() {
 
 // ----- The extension -----
 
+const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 const stateIs = state => Main.extensionManager.lookup(UUID)?.state === state;
 
 async function turnOn() {
@@ -244,6 +324,188 @@ const usePanel = () => withRepository(async repo => {
         await switchPrimaryMonitor();
         await until('the primary monitor to change', () => Main.layoutManager.primaryIndex !== before);
         await until('the wolf to follow', () => wolves()[0].x !== x && standsIn('top-left'), 5);
+    });
+
+    const hand = await mouse();
+    const area = () => Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+    const middle = () => ({x: area().x + 400, y: area().y + 200});
+
+    // A new session starts in the overview, which holds the input too.
+    await until('the overview to close', () => {
+        if (Main.overview.visible)
+            Main.overview.hide();
+        return !Main.overview.visible && Main.modalCount === 0;
+    });
+
+    await step('the user drags the wolf to any place, and clicks reach what is behind him before and after', async () => {
+        let clicks = 0;
+        const behind = new St.Button({...middle(), width: 256, height: 256});
+        behind.connect('clicked', () => clicks++);
+        Main.uiGroup.insert_child_below(behind, wolves()[0]);
+        const others = {...JSON.parse(settingsText()), wolfPosition: undefined};
+        for (const pointer of [hand, finger()]) {
+            saveWolfPosition('top-left');
+            await until('the wolf to be in his corner', () => standsIn('top-left'), 5);
+            await startMoving(keyboard);
+            await carry(pointer, middle());
+            assertEqual([placeOfWolf(), savedPosition()], [middle(), 'top-left']);
+            pointer.up();
+            await until('the place to be saved', () => typeof savedPosition() === 'object', 5);
+            const {x, y} = savedPosition();
+            assertEqual([wolfPlace({x, y}, area(), 256), {...JSON.parse(settingsText()), wolfPosition: undefined}],
+                [middle(), others]);
+            // The watch reports the save back.
+            await sleep(500);
+            assertEqual(placeOfWolf(), middle());
+            assertNotMoving();
+        }
+        assertEqual(clicks, 0);
+        await click(hand, offsetBy(middle(), ...GRIP));
+        assertEqual(clicks, 1);
+        behind.destroy();
+    });
+
+    await step('dragged past the edges he stops at them, and in a corner he gets its name', async () => {
+        for (const [across, down, corner] of [[5000, 5000, 'bottom-right'], [-5000, -5000, 'top-left']]) {
+            await startMoving(keyboard);
+            await carry(hand, offsetBy(placeOfWolf(), across, down));
+            assertEqual(standsIn(corner), true);
+            hand.up();
+            await until('the corner to be saved', () => savedPosition() === corner, 5);
+            assertNotMoving();
+        }
+    });
+
+    await step('Esc, a click elsewhere, a dock or a password prompt puts him back, and nothing is saved', async () => {
+        await startMoving(keyboard);
+        await carry(hand, middle());
+        hand.up();
+        await until('the place to be saved', () => typeof savedPosition() === 'object', 5);
+        const before = settingsText();
+        const start = placeOfWolf();
+        const elsewhere = offsetBy(start, 300, 40);
+        let extra = null;
+        const {x, y, height} = Main.layoutManager.primaryMonitor;
+        for (const [name, end] of [
+            ['Esc', () => tap(keyboard, Clutter.KEY_Escape)],
+            ['a dock', () => {
+                extra = new St.Widget({x, y, width: 70, height});
+                Main.layoutManager.addChrome(extra, {affectsStruts: true});
+            }],
+            ['a prompt', () => {
+                extra = new St.Widget({reactive: true});
+                Main.uiGroup.add_child(extra);
+                Main.pushModal(extra);
+            }],
+        ]) {
+            await startMoving(keyboard);
+            await carry(hand, elsewhere);
+            assertEqual([name, placeOfWolf()], [name, elsewhere]);
+            await end();
+            await until(`${name} to end the move`, () => covers().length === 0, 5);
+            extra?.destroy();
+            extra = null;
+            hand.up();
+            await until(`the wolf to be back after ${name}`, () => same(placeOfWolf(), start), 5);
+            assertNotMoving();
+        }
+
+        await startMoving(keyboard);
+        await tap(keyboard, Clutter.KEY_Right);
+        await click(hand, offsetBy(start, -50, 10));
+        assertEqual(placeOfWolf(), start);
+        assertNotMoving();
+        await sleep(300);
+        assertEqual(settingsText(), before);
+    });
+
+    await step('a click on him, a held Enter key or a new workspace does not end the move', async () => {
+        const start = placeOfWolf();
+        await startMoving(keyboard);
+        await click(hand, offsetBy(start, ...GRIP));
+        assertEqual([covers().length, placeOfWolf()], [1, start]);
+        await carry(hand, offsetBy(start, 100, 0));
+        global.workspace_manager.append_new_workspace(false, global.get_current_time());
+        await sleep(200);
+        assertEqual([covers().length, placeOfWolf()], [1, offsetBy(start, 100, 0)]);
+        await tap(keyboard, Clutter.KEY_Escape);
+        hand.up();
+
+        await openMenu();
+        const item = control('Move Mitoshi');
+        item.grab_key_focus();
+        keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Return, Clutter.KeyState.PRESSED);
+        await sleep(1200);
+        assertEqual(covers().length, 1);
+        keyboard.notify_keyval(GLib.get_monotonic_time(), Clutter.KEY_Return, Clutter.KeyState.RELEASED);
+        await tap(keyboard, Clutter.KEY_Escape);
+        assertNotMoving();
+    });
+
+    await step('the arrow keys and Enter move him too', async () => {
+        const start = placeOfWolf();
+        await startMoving(keyboard);
+        for (const key of [Clutter.KEY_Right, Clutter.KEY_Right, Clutter.KEY_Down, Clutter.KEY_Left, Clutter.KEY_Up, Clutter.KEY_Up])
+            await tap(keyboard, key);
+        const before = savedPosition();
+        assertEqual(placeOfWolf(), offsetBy(start, 24, -24));
+        await tap(keyboard, Clutter.KEY_Return);
+        assertEqual(placeOfWolf(), offsetBy(start, 24, -24));
+        assertNotMoving();
+        await until('the place to be saved', () => !same(savedPosition(), before), 5);
+    });
+
+    await step('a place that cannot be saved is undone, and the settings file stays as it is', async () => {
+        const before = settingsText();
+        const start = placeOfWolf();
+        write(`${SETTINGS}/config.json`, '{not json');
+        await startMoving(keyboard);
+        await tap(keyboard, Clutter.KEY_Right);
+        await tap(keyboard, Clutter.KEY_Return);
+        await until('the wolf to be put back', () => same(placeOfWolf(), start), 5);
+        await until('the reason', () => Main.messageTray.getSources()
+            .some(source => source.notifications.some(({title}) => title.includes('could not be saved'))), 5);
+        assertEqual(settingsText(), '{not json');
+        write(`${SETTINGS}/config.json`, before);
+    });
+
+    await step('a dropped wolf makes room for a dock, and a hidden one cannot be moved', async () => {
+        const position = savedPosition();
+        const start = placeOfWolf();
+        const {x, y, height} = Main.layoutManager.primaryMonitor;
+        const dock = new St.Widget({x, y, width: 270, height});
+        Main.layoutManager.addChrome(dock, {affectsStruts: true});
+        await until('the wolf to make room', () => area().x === x + 270 &&
+            same(placeOfWolf(), wolfPlace(position, area(), 256)), 5);
+        dock.destroy();
+        await until('the wolf to return', () => same(placeOfWolf(), start), 5);
+        assertEqual(savedPosition(), position);
+
+        await openMenu();
+        for (const visible of [false, true]) {
+            control('Show Mitoshi').grab_key_focus();
+            await tap(keyboard, Clutter.KEY_space);
+            assertEqual([wolves()[0].visible, Boolean(control('Move Mitoshi')?.reactive)], [visible, visible]);
+        }
+        menu().close();
+    });
+
+    await step('locking while he is dragged gives the input back and saves nothing', async () => {
+        const before = settingsText();
+        const start = placeOfWolf();
+        await startMoving(keyboard);
+        await carry(hand, offsetBy(start, 150, 50));
+        await lock();
+        assertEqual([covers().length, Main.modalCount], [0, 0]);
+        await assertGone();
+        hand.up();
+        await unlock();
+        await until('the wolf to be back in his place', () => same(placeOfWolf(), start), 5);
+        assertNotMoving();
+        assertEqual(settingsText(), before);
+        // For the steps that follow.
+        saveWolfPosition('top-left');
+        await until('the wolf to move', () => standsIn('top-left'), 5);
     });
 
     await step('opening the menu scans, and permanent or locked items start unticked', async () => {

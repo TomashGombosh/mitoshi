@@ -1,8 +1,9 @@
 import GLib from 'gi://GLib';
 
 import {loadConfig, saveConfig} from '../../extension/engine/adapters/config.js';
-import {addFolder, expandHome, folderProblem, removeFolder, shortenHome, WOLF_POSITIONS, wolfPlace}
-    from '../../extension/engine/domain/settings.js';
+import {
+    addFolder, expandHome, folderProblem, removeFolder, shortenHome, WOLF_POSITIONS, wolfPlace, wolfPositionAt,
+} from '../../extension/engine/domain/settings.js';
 import {leftAlone} from '../../extension/engine/domain/paths.js';
 import {suggestFolders} from '../../extension/engine/domain/suggest.js';
 import {withFolder, write} from '../fixture.js';
@@ -96,8 +97,47 @@ test('the wolf sits in the chosen corner of what the top bar and dock leave free
     ]);
 });
 
-test('a wolf larger than the work area starts at its top left, whatever the corner', () => {
+test('a wolf larger than the work area starts at its top left, wherever he was put', () => {
     const area = {x: 10, y: 20, width: 200, height: 100};
-    for (const position of WOLF_POSITIONS)
+    for (const position of [...WOLF_POSITIONS, {x: 0.5, y: 0.5}])
         assertEqual([position, wolfPlace(position, area, 256)], [position, {x: 10, y: 20}]);
+    assertEqual(wolfPositionAt({x: 150, y: 90}, area, 256), 'top-left');
+});
+
+test('a dropped wolf keeps his share of the free space when the work area changes', () => {
+    const position = {x: 0.25, y: 1};
+    assertEqual(wolfPlace(position, {x: 0, y: 32, width: 1280, height: 768}, 256), {x: 256, y: 32 + 512});
+    // A dock appears on the left, then he moves to a larger display on the right.
+    assertEqual(wolfPlace(position, {x: 70, y: 32, width: 1210, height: 768}, 256), {x: 70 + 239, y: 32 + 512});
+    assertEqual(wolfPlace(position, {x: 1280, y: 0, width: 2560, height: 1440}, 256), {x: 1280 + 576, y: 1184});
+});
+
+test('dropped past an edge he stops at it, and in a corner he gets its name', () => {
+    const area = {x: 1670, y: 32, width: 1210, height: 768};
+    const middle = {x: 1670 + 477, y: 32 + 256};
+    const far = 5000;
+
+    assertEqual([
+        wolfPositionAt(middle, area, 256),
+        wolfPositionAt({...middle, x: -far}, area, 256),
+        wolfPositionAt({...middle, x: far}, area, 256),
+        wolfPositionAt({...middle, y: -far}, area, 256),
+        wolfPositionAt({...middle, y: far}, area, 256),
+    ], [{x: 0.5, y: 0.5}, {x: 0, y: 0.5}, {x: 1, y: 0.5}, {x: 0.5, y: 0}, {x: 0.5, y: 1}]);
+    for (const position of WOLF_POSITIONS)
+        assertEqual(wolfPositionAt(wolfPlace(position, area, 256), area, 256), position);
+    assertEqual(wolfPositionAt({x: far, y: far}, area, 256), 'bottom-right');
+});
+
+test('he stays on the very pixel where he was dropped, on displays of any size', () => {
+    for (const width of [800, 1366, 3840, 7680, 10255]) {
+        const area = {x: 7, y: 32, width, height: 1048};
+        const moved = [];
+        for (let x = area.x; x <= area.x + width - 256; x++) {
+            const place = wolfPlace(wolfPositionAt({x, y: 400}, area, 256), area, 256);
+            if (place.x !== x || place.y !== 400)
+                moved.push([width, x, place]);
+        }
+        assertEqual(moved, []);
+    }
 });

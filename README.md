@@ -118,11 +118,17 @@ the programs using the most processor and memory. It never closes anything.
 
 ## Moving the wolf
 
-Mitoshi sits in the bottom right of the main display. If he covers something, choose another corner under
-**Preferences › Wolf**. He moves at once and stays clear of the top bar and the dock. Clicks always pass through him.
-To hide him, turn off **Show Mitoshi** in the top-bar menu.
+Mitoshi sits in the bottom right of the main display. If he covers something, choose **Move Mitoshi** in the top-bar
+menu and drag him anywhere on that display with the mouse or a finger. You can also move him with the arrow keys and
+press Enter. Esc, or a click anywhere else, puts him back.
 
-![The Wolf page in Preferences with the top left corner chosen, and the wolf sitting there](docs/screenshots/wolf-corner.png)
+![Mitoshi being dragged, with a frame around him and a hint at the top of the screen](docs/screenshots/wolf-moving.png)
+
+He stays where you drop him, also after you log in again, and keeps clear of the top bar and the dock. To put him back
+in a corner, choose one under **Preferences › Wolf**. Except while you move him, clicks pass through him. To hide him,
+turn off **Show Mitoshi** in the top-bar menu.
+
+![The Wolf page in Preferences, which says that he was placed by hand, and the wolf beside it](docs/screenshots/wolf-corner.png)
 
 ## Cleaning up
 
@@ -214,7 +220,7 @@ The same file holds the other settings:
 | `backgroundScans` | `true` (default), `false` | The extension checks in the background |
 | `askGitHub` | `true` (default), `false` | Checks ask GitHub about pull requests, through `gh` |
 | `preselect` | `true` (default), `false` | Items that can be made again start ticked in the panel |
-| `wolfPosition` | `bottom-right` (default), `bottom-left`, `top-right`, `top-left` | The wolf's corner |
+| `wolfPosition` | `bottom-right` (default), `bottom-left`, `top-right`, `top-left`, or a place such as `{"x": 0.4, "y": 1}` | Where the wolf sits. `x` runs from 0 (left) to 1 (right), `y` from 0 (top) to 1 (bottom) |
 
 ```bash
 gjs -m extension/engine/main.js scan

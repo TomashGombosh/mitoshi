@@ -1,6 +1,6 @@
 # Wolf motion
 
-In GNOME Shell the wolf sits above windows at the lower right of the primary work area and lets clicks through. Readings
+In GNOME Shell the wolf sits above windows, where the user puts him on the main display, and lets clicks through. Readings
 choose his pose every 5 seconds; the rules are in [the architecture](architecture.md#moods). **Show Mitoshi** in the
 top-bar menu hides him.
 

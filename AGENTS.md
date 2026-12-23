@@ -4,7 +4,7 @@
 
 - `extension/` contains the GNOME Shell extension. Start with `extension.js` for lifecycle changes and `prefs.js` for GTK preferences. Keep GTK imports out of Shell code and Shell UI imports out of preferences.
 - `extension/engine/` runs in a separate GJS process. Put rules in `domain/`, workflows in `app/`, cleanup decisions in `cleaners/`, and system operations in `adapters/`.
-- `extension/panel/` coordinates scans and advice. Widgets live in `ui/`, readings in `monitor/`, and animation in `wolf/`.
+- `extension/panel/` coordinates scans and advice. Widgets live in `ui/`, readings in `monitor/`, and the wolf's place and animation in `wolf/`.
 - `helper/` contains the separately packaged privileged helper. Artwork and design tokens live in `assets/`. See `docs/architecture.md` for deletion safeguards.
 
 ## Development Commands

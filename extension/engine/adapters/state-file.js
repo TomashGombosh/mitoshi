@@ -39,10 +39,13 @@ async function ensureDirectory(directory, cancellable) {
         GLib.PRIORITY_DEFAULT, null);
 }
 
-/** Write private state atomically, creating parent directories when needed. */
-export async function writeState(file, state, cancellable) {
+/** Replaces what a file holds, creating parent directories when needed. */
+export async function writeFile(file, text, flags, cancellable) {
     await ensureDirectory(file.get_parent(), cancellable);
-    const bytes = new GLib.Bytes(new TextEncoder().encode(JSON.stringify(state)));
-    await file.replace_contents_bytes_async(bytes, null, false,
-        Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
+    await file.replace_contents_bytes_async(new GLib.Bytes(new TextEncoder().encode(text)), null, false,
+        flags, cancellable);
 }
+
+/** Writes state only its owner can read. */
+export const writeState = (file, state, cancellable) => writeFile(file, JSON.stringify(state),
+    Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, cancellable);
