@@ -62,10 +62,11 @@ Mitoshi (ミトシ) is a coined name built from the opening sounds of three Japa
 | `extension/` | What is published to the GNOME Extensions website |
 | `extension/engine/` | Command-line engine: `domain/` holds rules, `app/` holds use cases |
 | `extension/panel/` | The panel's rules, the scans it shares with background checks, and the runner that reads the engine's lines |
-| `desktop/engine/` | The same engine on Node.js, for a desktop app. Not part of the extension |
+| `desktop/engine/` | The same engine on Node.js, for the desktop app. Not part of the extension |
+| `desktop/app/` | The desktop app for macOS and Windows, on Electron: tray icon, panel, preferences and wolf. Not part of the extension |
 | `assets/` | Wolf artwork and top-bar icons |
 | `helper/` | Root helper and its package, installed separately |
-| `tests/` | Tests, run with GJS. Node.js runs `tests/engine/` too, and `tests/desktop/` |
+| `tests/` | Tests, run with GJS. Node.js runs `tests/engine/` too, and `tests/desktop/`. `tests/app/` starts the desktop app |
 | `scripts/` | Repository checks, and the script that writes the panel's stylesheets |
 
 ## Development
@@ -84,6 +85,30 @@ npm run test:desktop
 
 `npm run test:desktop` needs Linux and GJS, because it compares the two engines. `npm run test:portable` runs the part
 that works on macOS and Windows too.
+
+### The desktop app
+
+The app for macOS and Windows is in `desktop/app/`, with packages of its own. It is a first version: the engine does
+not check macOS or Windows yet, so the panel says so instead of listing anything, and the builds are not signed.
+
+```bash
+cd desktop/app
+npm ci
+npm start           # the app, from the checkout
+npm test            # starts it with a stand-in engine and uses its windows
+npm run build       # an unsigned build for this system, in dist/
+npm run test:build  # starts that build
+```
+
+`npm test` opens the app's windows for about half a minute without taking the keyboard. It uses a temporary home
+folder, a stand-in engine that removes nothing, and stand-ins for the Keychain and the file chooser.
+`npm run test:build` starts the built app twice, also in a temporary home folder, and its panel shows for a moment.
+The rules behind the windows are tested without Electron, by `npm run test:portable` in the repository's folder.
+[Desktop app](docs/architecture.md#desktop-app) says how it is put together and why it is on Electron.
+
+![The app's panel on macOS: the wolf, the processor, memory and disk readings, the programs using the most, and a button to review advice](docs/screenshots/app-overview.png)
+
+### Styles and trying the extension
 
 The panel's colours come from `assets/design-tokens.json`. After changing them or `assets/panel.template.css`, run
 `npm run styles` to write `extension/stylesheet-light.css` and `extension/stylesheet-dark.css`; a test fails until you do.

@@ -20,6 +20,14 @@ const engineDomain = /\.\.\/engine\/domain\/[\w-]+\.js/;
 
 const gnomeOnly = '^(?:gi:|resource:|system$|gettext$|cairo$)';
 
+// The modules that decide, which the desktop app takes from the extension as they are.
+const shared = 'engine/domain/|panel/(?:advice|scanner|explanations)\\.js$|monitor/(?:meters|mood|schedule)\\.js$|' +
+    'wolf/motion\\.js$';
+// The app starts the engine as a program, and shares only what reads the settings file with it.
+const appOutside = `${gnomeOnly}|/extension/(?!${shared})|(?<!/extension)/engine/(?!adapters/)`;
+
+const off = names => Object.fromEntries(Object.keys(names).map(name => [name, 'off']));
+
 function allowOnly(...imports) {
     const allowed = imports.map(pattern => pattern.source).join('|');
     return {
@@ -37,12 +45,13 @@ function allowOnly(...imports) {
 }
 
 export default [
+    {ignores: ['dist/**']},
     js.configs.recommended,
     {
         languageOptions: {sourceType: 'module', globals: gjsGlobals},
     },
     {
-        files: ['eslint.config.js', 'desktop/**', 'tests/desktop/**', 'tests/platform/node.js'],
+        files: ['eslint.config.js', 'desktop/**', 'tests/desktop/**', 'tests/app/**', 'tests/platform/node.js'],
         languageOptions: {globals: globals.node},
     },
     {
@@ -86,9 +95,10 @@ export default [
         }]),
     },
     {
-        files: ['desktop/**'],
+        files: ['desktop/engine/**'],
         rules: restrict([{
-            regex: `${gnomeOnly}|/extension/(?!engine/(?:domain|app|cleaners)/|engine/cli\\.js$)`,
+            // The app runs the engine, never the other way round.
+            regex: `${gnomeOnly}|/extension/(?!engine/(?:domain|app|cleaners)/|engine/cli\\.js$)|(?<!/engine)/app/`,
             message: 'Node.js can only run the rules, use cases and cleaners of the extension.',
         }]),
     },
@@ -98,6 +108,30 @@ export default [
             regex: `${gnomeOnly}|/extension/(?!engine/domain/)|/systems?(?:/|\\.js$)`,
             message: 'These run on every system. What differs belongs in systems/.',
         }]),
+    },
+    {
+        files: ['desktop/app/**'],
+        rules: restrict([{
+            regex: appOutside,
+            message: 'The app shares the modules that decide, and runs the engine as a program of its own.',
+        }]),
+    },
+    {
+        // Node.js runs these without Electron, in the tests too.
+        files: ['desktop/app/core/**'],
+        rules: restrict([{
+            regex: `${appOutside}|^electron$|^@|/(?:shell|pages)/`,
+            message: 'Keep Electron and what the system offers in shell/, and hand it in.',
+        }]),
+    },
+    {
+        files: ['desktop/app/pages/**'],
+        languageOptions: {globals: {...off(globals.node), ...off(gjsGlobals), ...globals.browser}},
+        rules: allowOnly(peer, /\.\.\/\.\.\/\.\.\/extension\/wolf\/motion\.js/),
+    },
+    {
+        files: ['desktop/app/preload.cjs'],
+        languageOptions: {sourceType: 'commonjs'},
     },
     {
         files: ['extension/monitor/{meters,mood,schedule}.js'],
@@ -110,5 +144,13 @@ export default [
     {
         files: ['extension/panel/scanner.js'],
         rules: allowOnly(/\.\/advice\.js/, engineDomain),
+    },
+    {
+        files: ['extension/panel/explanations.js'],
+        rules: allowOnly(/\.\/advice\.js/),
+    },
+    {
+        files: ['extension/wolf/motion.js'],
+        rules: allowOnly(),
     },
 ];

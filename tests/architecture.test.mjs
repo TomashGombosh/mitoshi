@@ -82,6 +82,69 @@ test('the Node.js engine takes only what runs anywhere from the extension', asyn
         await check(file, `import '${dependency}';`, []);
 });
 
+test('the desktop app shares the modules that decide, and nothing else of the extension', async () => {
+    for (const [file, dependency] of [
+        // Only GNOME can run these.
+        ['desktop/app/app.js', 'gi://Gio'],
+        ['desktop/app/app.js', '../../extension/extension.js'],
+        ['desktop/app/core/panel.js', '../../../extension/ui/panel.js'],
+        ['desktop/app/core/panel.js', '../../../extension/panel/engine.js'],
+        ['desktop/app/core/readings.js', '../../../extension/monitor/sources.js'],
+        ['desktop/app/core/settings.js', '../../../extension/engine/adapters/settings-file.js'],
+        ['desktop/app/shell/wolf-window.js', '../../../extension/wolf/wolf.js'],
+        // The engine is a program of its own: the app decides nothing about removals.
+        ['desktop/app/core/panel.js', '../../../extension/engine/app/clean.js'],
+        ['desktop/app/core/panel.js', '../../../extension/engine/cleaners/trash.js'],
+        ['desktop/app/app.js', '../engine/cleaners.js'],
+        ['desktop/app/main.js', '../engine/main.js'],
+        ['desktop/app/core/engine.js', '../../engine/system.js'],
+        // What decides runs without Electron, so Node.js can test it.
+        ['desktop/app/core/panel.js', 'electron'],
+        ['desktop/app/core/preferences.js', '@napi-rs/keyring'],
+        ['desktop/app/core/panel.js', '../shell/panel-window.js'],
+        ['desktop/app/core/panel-view.js', '../pages/draw.js'],
+        // A page draws what it is told, and can reach nothing that decides.
+        ['desktop/app/pages/page.js', '../core/panel.js'],
+        ['desktop/app/pages/page.js', 'electron'],
+        ['desktop/app/pages/page.js', 'node:fs'],
+        ['desktop/app/pages/wolf.js', '../../../extension/panel/advice.js'],
+        // And the shared modules stay free of both platforms.
+        ['extension/panel/explanations.js', 'gi://Soup'],
+        ['extension/panel/explanations.js', './provider.js'],
+        ['extension/wolf/motion.js', 'gi://Clutter'],
+        ['extension/wolf/motion.js', './wolf.js'],
+        ['desktop/engine/main.js', '../app/core/engine.js'],
+    ])
+        await check(file, `import '${dependency}';`, ['no-restricted-imports']);
+    for (const [file, dependency] of [
+        ['desktop/app/core/panel.js', '../../../extension/panel/advice.js'],
+        ['desktop/app/core/panel.js', '../../../extension/panel/scanner.js'],
+        ['desktop/app/core/explain.js', '../../../extension/panel/explanations.js'],
+        ['desktop/app/core/notices.js', '../../../extension/monitor/mood.js'],
+        ['desktop/app/core/readings.js', '../../../extension/monitor/meters.js'],
+        ['desktop/app/core/background.js', '../../../extension/monitor/schedule.js'],
+        ['desktop/app/core/preferences.js', '../../../extension/engine/domain/settings.js'],
+        ['desktop/app/core/settings.js', '../../engine/adapters/config.js'],
+        ['desktop/app/core/files.js', 'node:fs'],
+        ['desktop/app/shell/wolf-window.js', '../../../extension/engine/domain/settings.js'],
+        ['desktop/app/shell/tray.js', 'electron'],
+        ['desktop/app/shell/keys.js', '@napi-rs/keyring'],
+        ['desktop/app/app.js', './core/panel.js'],
+        ['desktop/app/pages/wolf.js', '../../../extension/wolf/motion.js'],
+        ['desktop/app/pages/page.js', './draw.js'],
+        ['extension/panel/explanations.js', './advice.js'],
+    ])
+        await check(file, `import '${dependency}';`, []);
+});
+
+test('a page has the browser around it, not Node.js or GNOME', async () => {
+    for (const name of ['process', 'require', 'Buffer', 'imports', 'logError'])
+        await check('desktop/app/pages/page.js', `${name}();`, ['no-undef']);
+    await check('desktop/app/pages/page.js', 'document.createElement("p");', []);
+    await check('desktop/app/core/panel.js', 'document.createElement("p");', ['no-undef']);
+    await check('desktop/app/shell/tray.js', 'document.createElement("p");', ['no-undef']);
+});
+
 test('shared code uses no function that only GJS has', async () => {
     for (const file of ['domain/finding.js', 'app/scan.js', 'cleaners/trash.js'])
         await check(`extension/engine/${file}`, 'print(1);', ['no-undef']);

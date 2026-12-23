@@ -6,6 +6,7 @@
 - `extension/engine/` runs in a separate GJS process. Put rules in `domain/`, workflows in `app/`, cleanup decisions in `cleaners/`, and system operations in `adapters/`.
 - `extension/panel/` coordinates scans and advice. Widgets live in `ui/`, readings in `monitor/`, and the wolf's place and animation in `wolf/`.
 - `desktop/engine/` runs the same rules, workflows and cleaners on Node.js and is not in the ZIP. Code for every system goes in `adapters/`, the rest in `systems/`. Both engines keep the promises in `docs/engine-operations.md`.
+- `desktop/app/` is the Electron app for macOS and Windows, with its own `package.json`, and is not in the ZIP. Put what decides in `core/`, which runs without Electron; what draws in `pages/`, which runs in a browser sandbox; and windows and system calls in `shell/`. It imports the extension's `panel/advice.js`, `scanner.js`, `explanations.js`, `monitor/meters.js`, `mood.js`, `schedule.js` and `wolf/motion.js` as they are: never copy them. A page never names what to remove.
 - `helper/` contains the separately packaged privileged helper. Artwork and design tokens live in `assets/`. See `docs/architecture.md` for deletion safeguards.
 
 ## Development Commands
@@ -27,6 +28,8 @@ Follow `.editorconfig`. Use UTF-8, LF, a final newline, and four spaces for Java
 ## Testing
 
 Place GJS tests in `tests/<suite>/*.test.js` using `tests/harness.js`. Run `npm test` for core suites or `gjs -m tests/run.js engine` for one suite. GJS and Node.js both run `tests/engine/`, so take the engine from `tests/engine-under-test.js` there and import nothing from either platform. Run `npm run test:desktop` for the Node.js engine and `npm run test:portable` for its part that works on macOS and Windows. Run `npm run test:ui` for preferences and `node --test tests/motion.test.mjs` for motion.
+
+Place tests of `desktop/app/core/` and `tools/` in `tests/desktop/app/`; `npm run test:portable` runs them. `tests/app/` starts the app itself: run `npm test` in `desktop/app/` after `npm ci` there, and `npm run build` then `npm run test:build` for the built app. Both use a temporary home folder and never the real engine's removals.
 
 `tests/shell/panel.js` uses the packaged extension's panel in a headless GNOME Shell. Run it only through `scripts/test-extension.sh`, as `docs/release.md` describes.
 

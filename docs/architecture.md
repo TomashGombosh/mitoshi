@@ -20,6 +20,7 @@ Mitoshi is a GNOME Shell extension with a wolf that watches a developer's Ubuntu
 | 12 | Ubuntu versions | 26.04 LTS (GNOME 50) and 24.04 LTS (GNOME 46) |
 | 13 | Releases | One release with all features |
 | 14 | Licences | Code: MIT. Artwork: CC BY 4.0 |
+| 15 | macOS and Windows | A desktop app on Electron, which shares the modules that decide with the extension. See [Desktop app](#desktop-app) |
 
 ## Dependency direction
 
@@ -34,10 +35,15 @@ supply these operations to the modules that need them. Paths below are relative 
 | `monitor/meters.js`, `mood.js`, `schedule.js` | Each other and engine domain files |
 | `panel/advice.js` | Engine domain files |
 | `panel/scanner.js` | Panel advice and engine domain files |
+| `panel/explanations.js` | Panel advice |
+| `wolf/motion.js` | Nothing |
 | `engine/cli.js` | Engine domain files |
 | `desktop/engine/adapters/` | Each other, `node:*` and engine domain files |
 | `desktop/engine/systems/` | The adapters above, `node:*` and engine domain files |
 | `desktop/engine/main.js`, `cleaners.js` | Anything in `desktop/engine/`, `node:*`, and from the extension only `engine/domain/`, `app/`, `cleaners/` and `cli.js` |
+| `desktop/app/core/` | Each other, `node:*`, `desktop/engine/adapters/`, and from the extension only `engine/domain/`, `panel/advice.js`, `scanner.js`, `explanations.js`, `monitor/meters.js`, `mood.js`, `schedule.js` and `wolf/motion.js`. Never Electron |
+| `desktop/app/pages/` | Each other and `wolf/motion.js`. They run in a browser sandbox |
+| `desktop/app/shell/`, `app.js`, `main.js` | Electron, `node:*`, `core/`, and from the extension what `core/` may take |
 
 For example, a cleaner receives filesystem operations from `engine/cleaners.js`.
 The CLI wires cleaners together in `engine/main.js`. In the Shell, `extension.js`
@@ -55,6 +61,118 @@ libraries out of preferences.
 Run `npm run lint` to check the repository. Run `node --test tests/architecture.test.mjs`
 to check allowed and forbidden examples against the ESLint configuration.
 Update the table and those examples together when changing a dependency rule.
+
+## Desktop app
+
+`desktop/app/` is Mitoshi for macOS and Windows: an icon in the menu bar or the notification area, the panel, the
+preferences and the wolf on the desktop. It is not part of the extension's ZIP, and the extension needs nothing of it.
+
+### Why Electron
+
+- **One copy of the rules.** What decides is JavaScript already: the engine's rules, the panel's advice, the moods,
+  the schedule and the wolf's motion. A GNOME extension can only be JavaScript, so any other language means a second
+  copy of "nothing is removed without a tick and a confirmation" that can drift from the first. The app imports those
+  files as they are.
+- **The engine runs with the app's own program.** Electron 45 carries Node.js 24, the version the engine in
+  `desktop/engine/` is written and tested for. The app starts it with `ELECTRON_RUN_AS_NODE`, so there is nothing else
+  to install and one Node.js to test against.
+- **One browser on every system.** The panel is drawn by the same Chromium on macOS and Windows, so the automated
+  run on one says much about the other.
+
+What it costs: the macOS build is 257 MB on disk and 123 MB as a ZIP, almost all of it Electron.
+
+The alternatives, and when to look again:
+
+- **Tauri (Rust)** would be about a tenth of that size. It has no Node.js, so the engine would ship as a second
+  program beside it or be written again in Rust, and the pages would run in two different browsers (WKWebView and
+  WebView2). If the size turns out to matter more than this, `core/` and `pages/` carry over; `shell/` is what would be
+  written again.
+- **A native app for each system** (Swift, C#) fits each system best, at the price of the panel's rules once per
+  system. Where a system call is needed, such as for files in use in #62 and #63, a small native part can be added
+  to this app instead.
+
+### Parts
+
+| Folder | What it holds | Runs in |
+|---|---|---|
+| `core/` | The panel and the preferences without their windows, the settings file, the engine runner, readings, background checks and notices. Each screen is plain data: what it says and what can be pressed | Node.js, so `node --test` covers it without Electron |
+| `pages/` | Draws those screens and reports what was pressed. Animates the wolf with `wolf/motion.js` | A sandboxed browser page |
+| `shell/` | Windows, the tray icon, the Keychain or Credential Manager, notifications, start at login | Electron's main process |
+| `app.js`, `main.js` | Puts the parts together. `main.js` hands in the real system, a test hands in stand-ins | Electron's main process |
+| `tools/` | Makes the icons from `assets/` and builds the app. Not in the build | Node.js |
+
+### What a page can do
+
+A page is the least trusted part, so it decides nothing.
+
+- It runs in a sandbox without Node.js. The preload script gives it two functions: `act(name, value)` to say what
+  was pressed, and `follow(show)` to be told what to draw.
+- It loads only its own files, by a list in `shell/pages.js`, under a content security policy that allows nothing
+  from anywhere else. It cannot go to another address or open a window, and every permission it asks for is refused.
+- **It never says what to remove.** Ticks are kept in `core/panel.js` by ID, and only for items the last scan found
+  and that may be ticked. Submit freezes those items as a numbered confirmation, the screen lists exactly them, and
+  Remove sends only the number. A number that is not the one on the screen does nothing.
+- Each screen takes only the actions it offers. Anything else, as from a page that still shows an older screen, is
+  passed over.
+
+### The engine
+
+The app starts `desktop/engine/main.js` with a list of arguments, never through a shell, and reads its lines of JSON
+as `panel/engine.js` does in GNOME. Only IDs go to it.
+
+- `ELECTRON_NO_ASAR` is set for it. Without it Electron shows every `.asar` file on the disk as a folder, and the
+  engine would look, measure and remove inside one instead of taking it as the file it is.
+- A scan can be stopped, with the engines it started for each check, and closing the panel does so. A background scan
+  runs at low priority.
+- **A cleanup has no stop.** `core/engine.js` returns nothing to stop it with. Closing the panel leaves it running,
+  and quitting waits for it: the tray icon says so, and the app ends when the engine has. When a Windows session
+  ends, the app asks the system to wait. On macOS and Linux the engine runs in a process group of its own, so it
+  outlives the app if that is ended by force, and Ctrl+C in a terminal that started the app does not reach it.
+- The advice is forgotten, in memory and on disk, when a cleanup starts. Starting the app again in the middle of one
+  cannot offer items that are gone.
+
+Until #62 and #63 the engine refuses to check macOS and Windows, and the panel shows its message. The automated run
+uses a stand-in engine.
+
+### Where things live
+
+| What | macOS | Windows |
+|---|---|---|
+| Settings, `config.json` | `~/Library/Application Support/mitoshi-cleaner/` | `%APPDATA%\mitoshi-cleaner\` |
+| Last scan, `last-scan.json`, for its owner only | `~/Library/Caches/mitoshi-cleaner/` | `%LOCALAPPDATA%\mitoshi-cleaner\` |
+| When the howl was last told, `state.json` | `~/Library/Application Support/mitoshi-cleaner/` | `%LOCALAPPDATA%\mitoshi-cleaner\` |
+| What the built-in browser keeps for itself | `~/Library/Caches/mitoshi-cleaner/browser/` | `%LOCALAPPDATA%\mitoshi-cleaner\browser\` |
+| API keys for Explain | Keychain | Credential Manager |
+
+The settings file has the same fields as the extension's, and the engine reads it too. Saving one setting keeps the
+others, also those a newer version added. A file that cannot be read is shown as a problem and never written over. A
+file that is a link, as into someone's dotfiles, is written where it leads. API keys are never in it.
+
+### The wolf's window
+
+Transparent, without a frame, above other windows, never focused, and absent from the Dock, the taskbar and the
+window switcher. Clicks pass through it to what is behind. `wolfPlace()` puts it in the chosen corner of the main
+display's work area, and again whenever the displays change. A place the user dragged him to in GNOME is kept and
+used. The pictures are the extension's, layered and moved by `startMotion()`. He stands still while hidden and when
+the system asks for less motion.
+
+### Readings, background checks and notices
+
+- Processor, memory and disk are handed to `monitor/meters.js` in the form it already reads. Memory is unknown on
+  macOS for now: the figure Node.js gives leaves out what the system can free at once, so it would read as nearly
+  full all day. #62 adds a real one.
+- Background checks follow `monitor/schedule.js`. Whether the computer runs on battery comes from the system.
+  Electron cannot tell whether a power saver is on, so that counts as off.
+- Only the howl is told, at most once a day. When it was last told is saved before the notice is shown, so a file
+  that cannot be written means no notice instead of one every few seconds.
+- Start at login is off until the user turns it on, and is offered only in a built app.
+
+### Builds
+
+`npm run build` in `desktop/app/` makes the app for the system it runs on, in `dist/`. The build holds only the files
+the app loads, found by following its imports (`tools/files.js`), so nothing of the extension's GNOME code, the tests
+or the tools is in it. The builds are **not signed**: macOS and Windows warn before opening them. Signing and
+installers come with #62 and #63.
 
 ## GNOME review notes
 
