@@ -40,19 +40,21 @@ enables and disables the extension twice, allowing a meter refresh in each cycle
 It then uses the panel with key presses, on files it makes itself, and prints a
 line for each check:
 
-- The wolf lets clicks through and follows the primary monitor. Light and dark styles both apply.
+- The wolf lets clicks through, moves to each corner as it is saved, and keeps it when a dock appears, the
+  primary monitor changes or the screen is unlocked. Light and dark styles both apply.
 - Permanent and locked items start unticked. Leaving the confirmation removes nothing,
   and confirming removes only the ticked items. A removed worktree's branch stays.
 - The panel says how to get the missing helper and opens its page. Explain starts off. Once set
   up, it shows the request first, and Cancel sends nothing.
 - Preferences opens. Locking stops a scan but lets a cleanup finish, and what it removed is not
-  listed after unlocking. Turning the extension off leaves nothing behind.
+  listed after unlocking. Turning the extension off leaves nothing behind, nor any watch on the settings file.
 
 Record the commit, OS, Shell version and ZIP hash. A headless Shell has no screen, lock
 screen, password prompt or keyring. Before submitting, check these by hand from
 disposable desktop accounts on both versions:
 
 - [ ] Look at the wolf, menu and every panel screen in light and dark styles, and on a second monitor with another scale.
+- [ ] Choose each corner in **Preferences › Wolf**. Move the dock and connect or disconnect a display, and check that he stays clear of the top bar and dock and that clicks reach what is behind him.
 - [ ] Choose a temporary project folder in Preferences and scan it. Lock and unlock the real screen during a scan, then check the log for errors.
 - [ ] With the helper installed, cancel its password prompt and check that nothing was removed.
 - [ ] Save an Explain key in Preferences, inspect the preview with dummy data and cancel without sending.

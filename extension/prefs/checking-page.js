@@ -1,6 +1,7 @@
 import Adw from 'gi://Adw';
 
 import {SCHEDULE} from '../monitor/schedule.js';
+import {keepSaved} from './saved-row.js';
 
 /**
  * The page that turns background checks on or off. The change is saved at once.
@@ -22,28 +23,6 @@ export function checkingPage({store, notify}) {
     group.add(row);
     page.add(group);
 
-    let saved;
-    try {
-        saved = store.load();
-    } catch (error) {
-        // Saving into a file that cannot be read would overwrite it.
-        row.sensitive = false;
-        row.subtitle = `The settings file cannot be read: ${error.message}`;
-        return page;
-    }
-    row.active = saved;
-
-    row.connect('notify::active', () => {
-        // Also the notice for putting it back, which GObject sends only after this returns.
-        if (row.active === saved)
-            return;
-        try {
-            store.save(row.active);
-            saved = row.active;
-        } catch (error) {
-            notify(error.message);
-            row.active = saved;
-        }
-    });
+    keepSaved(row, 'active', store, notify);
     return page;
 }

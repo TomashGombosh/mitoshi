@@ -3,14 +3,17 @@ import GLib from 'gi://GLib';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {loadBackgroundScans, loadConfig, loadExplanations, saveBackgroundScans, saveConfig, saveExplanations}
-    from './engine/adapters/config.js';
+import {
+    loadBackgroundScans, loadConfig, loadExplanations, loadWolfPosition,
+    saveBackgroundScans, saveConfig, saveExplanations, saveWolfPosition,
+} from './engine/adapters/config.js';
 import {realPath} from './engine/adapters/folders.js';
 import {clearKey, lookupKey, storeKey} from './engine/adapters/keyring.js';
 import {checkingPage} from './prefs/checking-page.js';
 import {explanationsPage} from './prefs/explanations-page.js';
 import {foldersPage} from './prefs/folders-page.js';
 import {chooseFolder, suggestions} from './prefs/system.js';
+import {wolfPage} from './prefs/wolf-page.js';
 
 export default class MitoshiCleanerPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -28,6 +31,10 @@ export default class MitoshiCleanerPreferences extends ExtensionPreferences {
         }));
         window.add(checkingPage({
             store: {load: () => loadBackgroundScans(), save: on => saveBackgroundScans(on)},
+            notify,
+        }));
+        window.add(wolfPage({
+            store: {load: () => loadWolfPosition(), save: position => saveWolfPosition(position)},
             notify,
         }));
         window.add(explanationsPage({

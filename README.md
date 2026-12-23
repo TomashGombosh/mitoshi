@@ -116,6 +116,14 @@ Every 5 seconds the extension reads the processor, memory and the fullest of the
 The wolf stays raised until readings have been lower for a minute. The panel in the top-bar menu shows the readings and
 the programs using the most processor and memory. It never closes anything.
 
+## Moving the wolf
+
+Mitoshi sits in the bottom right of the main display. If he covers something, choose another corner under
+**Preferences › Wolf**. He moves at once and stays clear of the top bar and the dock. Clicks always pass through him.
+To hide him, turn off **Show Mitoshi** in the top-bar menu.
+
+![The Wolf page in Preferences with the top left corner chosen, and the wolf sitting there](docs/screenshots/wolf-corner.png)
+
 ## Cleaning up
 
 Open Mitoshi's top-bar menu. The panel checks for files to clean each time it opens, unless it checked in the last five
@@ -187,7 +195,8 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 {"projectFolders": ["~/code"], "ignore": ["~/code/keep-this"]}
 ```
 
-`"backgroundScans": false` in the same file turns off the extension's background checks.
+In the same file, `"backgroundScans": false` turns off the extension's background checks, and `"wolfPosition"` is the
+wolf's corner: `bottom-right`, `bottom-left`, `top-right` or `top-left`.
 
 ```bash
 gjs -m extension/engine/main.js scan

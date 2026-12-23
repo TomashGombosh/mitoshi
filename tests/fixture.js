@@ -14,6 +14,30 @@ for (const [name, value] of Object.entries({
 }))
     GLib.setenv(name, value, true);
 
+export const sleep = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+    resolve();
+    return GLib.SOURCE_REMOVE;
+}));
+
+/** Waits for `condition` to give something true, and returns it. */
+export async function until(what, condition, seconds = 20) {
+    for (let waited = 0; waited < seconds * 10; waited++) {
+        const value = condition();
+        if (value)
+            return value;
+        await sleep(100);
+    }
+    throw new Error(`Waited ${seconds} seconds for ${what}`);
+}
+
+/** Whether the kernel watches a folder for this process, as a file monitor asks it to. */
+export function watches(folder) {
+    const inode = Gio.File.new_for_path(folder).query_info('unix::inode', Gio.FileQueryInfoFlags.NONE, null)
+        .get_attribute_uint64('unix::inode').toString(16);
+    return output(['sh', '-c', 'cat /proc/$PPID/fdinfo/* 2>/dev/null; true'])
+        .split('\n').some(line => line.startsWith('inotify ') && line.split(' ').includes(`ino:${inode}`));
+}
+
 export function write(path, text) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
     GLib.file_set_contents(path, text);

@@ -10,9 +10,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {backgroundScans, readSettings} from './engine/adapters/settings-file.js';
+import {backgroundScans, readSettings, wolfPosition} from './engine/adapters/settings-file.js';
+import {WOLF_POSITIONS, wolfPlace} from './engine/domain/settings.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
+import {SettingWatch} from './monitor/settings.js';
 import {systemMeters} from './monitor/sources.js';
 import {BackgroundScans} from './panel/background.js';
 import {panelEngine} from './panel/engine.js';
@@ -59,22 +61,20 @@ export default class MitoshiCleanerExtension extends Extension {
         this._indicator.menu.addAction('Preferences', () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 
-        const place = () => {
-            const index = Main.layoutManager.primaryIndex;
-            if (index < 0)
-                return;
-            const area = Main.layoutManager.getWorkAreaForMonitor(index);
-            const size = 256 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-            this._wolf.actor.set_size(size, size);
-            this._wolf.actor.set_position(area.x + Math.max(0, area.width - size),
-                area.y + Math.max(0, area.height - size));
-        };
         // GNOME 46 needs this to let clicks through; GNOME 50 rejects the option.
         const clickThrough = Config.PACKAGE_VERSION.startsWith('46')
             ? {affectsInputRegion: false} : {};
         Main.layoutManager.addChrome(this._wolf.actor, clickThrough);
-        this._workAreaId = global.display.connect('workareas-changed', place);
-        place();
+        this._workAreaId = global.display.connect('workareas-changed', () => this._placeWolf());
+        this._wolfPosition = WOLF_POSITIONS[0];
+        this._placeWolf();
+        this._positionWatch = new SettingWatch({
+            pick: wolfPosition,
+            changed: position => {
+                this._wolfPosition = position;
+                this._placeWolf();
+            },
+        });
 
         this._meters = systemMeters([...new Set([GLib.get_home_dir(), '/'])]);
         this._notices = new Notices({
@@ -105,6 +105,8 @@ export default class MitoshiCleanerExtension extends Extension {
         if (this._workAreaId)
             global.display.disconnect(this._workAreaId);
         this._workAreaId = 0;
+        this._positionWatch?.destroy();
+        this._positionWatch = null;
         this._background?.destroy();
         this._background = null;
         this._power?.destroy();
@@ -126,12 +128,23 @@ export default class MitoshiCleanerExtension extends Extension {
         this._meters = null;
         this._mood = null;
         this._override = null;
+        this._wolfPosition = null;
     }
 
     _icon(name) {
         return new Gio.FileIcon({
             file: Gio.File.new_for_path(GLib.build_filenamev([this.path, 'icons', `${name}-symbolic.svg`])),
         });
+    }
+
+    _placeWolf() {
+        const index = Main.layoutManager.primaryIndex;
+        if (index < 0)
+            return;
+        const size = 256 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const {x, y} = wolfPlace(this._wolfPosition, Main.layoutManager.getWorkAreaForMonitor(index), size);
+        this._wolf.actor.set_size(size, size);
+        this._wolf.actor.set_position(x, y);
     }
 
     async _read() {
