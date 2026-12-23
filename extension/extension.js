@@ -1,5 +1,3 @@
-/* global global */
-
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -10,8 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {backgroundScans, preselect, readSettings, wolfPosition} from './engine/adapters/settings-file.js';
-import {WOLF_POSITIONS, wolfPlace} from './engine/domain/settings.js';
+import {backgroundScans, preselect, readSettings} from './engine/adapters/settings-file.js';
 import {initialMood, nextMood} from './monitor/mood.js';
 import {Power} from './monitor/power.js';
 import {SettingWatch} from './monitor/settings.js';
@@ -22,6 +19,7 @@ import {ScanStore} from './panel/scan-store.js';
 import {Scanner} from './panel/scanner.js';
 import {Notices} from './ui/notices.js';
 import {Panel} from './ui/panel.js';
+import {WolfPlace} from './wolf/place.js';
 import {Wolf} from './wolf/wolf.js';
 
 const READING_SECONDS = 5;
@@ -56,8 +54,14 @@ export default class MitoshiCleanerExtension extends Extension {
         const toggle = new PopupMenu.PopupSwitchMenuItem('Show Mitoshi', true);
         toggle.connect('toggled', (_item, visible) => {
             this._wolf.actor.visible = visible;
+            move.setSensitive(visible);
         });
         this._indicator.menu.addMenuItem(toggle);
+        const move = this._indicator.menu.addAction('Move Mitoshi', () => {
+            // First, so the menu has given the keyboard and pointer back.
+            this._indicator.menu.close();
+            this._wolfPlace.move();
+        });
         this._indicator.menu.addAction('Preferences', () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
 
@@ -65,16 +69,7 @@ export default class MitoshiCleanerExtension extends Extension {
         const clickThrough = Config.PACKAGE_VERSION.startsWith('46')
             ? {affectsInputRegion: false} : {};
         Main.layoutManager.addChrome(this._wolf.actor, clickThrough);
-        this._workAreaId = global.display.connect('workareas-changed', () => this._placeWolf());
-        this._wolfPosition = WOLF_POSITIONS[0];
-        this._placeWolf();
-        this._positionWatch = new SettingWatch({
-            pick: wolfPosition,
-            changed: position => {
-                this._wolfPosition = position;
-                this._placeWolf();
-            },
-        });
+        this._wolfPlace = new WolfPlace(this._wolf.actor);
 
         // Nothing is ticked for the user while the settings cannot be read.
         this._preselectWatch = new SettingWatch({
@@ -109,11 +104,8 @@ export default class MitoshiCleanerExtension extends Extension {
         if (this._readingId)
             GLib.Source.remove(this._readingId);
         this._readingId = 0;
-        if (this._workAreaId)
-            global.display.disconnect(this._workAreaId);
-        this._workAreaId = 0;
-        this._positionWatch?.destroy();
-        this._positionWatch = null;
+        this._wolfPlace?.destroy();
+        this._wolfPlace = null;
         this._preselectWatch?.destroy();
         this._preselectWatch = null;
         this._background?.destroy();
@@ -137,23 +129,12 @@ export default class MitoshiCleanerExtension extends Extension {
         this._meters = null;
         this._mood = null;
         this._override = null;
-        this._wolfPosition = null;
     }
 
     _icon(name) {
         return new Gio.FileIcon({
             file: Gio.File.new_for_path(GLib.build_filenamev([this.path, 'icons', `${name}-symbolic.svg`])),
         });
-    }
-
-    _placeWolf() {
-        const index = Main.layoutManager.primaryIndex;
-        if (index < 0)
-            return;
-        const size = 256 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const {x, y} = wolfPlace(this._wolfPosition, Main.layoutManager.getWorkAreaForMonitor(index), size);
-        this._wolf.actor.set_size(size, size);
-        this._wolf.actor.set_position(x, y);
     }
 
     async _read() {

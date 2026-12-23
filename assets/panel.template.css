@@ -1,5 +1,5 @@
 /*
- * The panel in Mitoshi's menu. `npm run styles` writes stylesheet-light.css and
+ * The panel in Mitoshi's menu, and the wolf while he is moved. `npm run styles` writes stylesheet-light.css and
  * stylesheet-dark.css from this file: each at-sign and role name from
  * design-tokens.json becomes that theme's colour. GNOME loads the one matching
  * its theme.
@@ -50,3 +50,8 @@
 .mitoshi-danger:hover { background-color: @danger-hover; }
 .mitoshi-danger:active { background-color: @danger-pressed; }
 .mitoshi-button:insensitive { color: @muted; background-color: @neutral; }
+
+/* Two lines in contrasting colours, so one of them shows on any wallpaper. */
+.mitoshi-move-frame { border: 2px solid @raised; border-radius: 14px; }
+.mitoshi-move-line { border: 3px solid @focus; border-radius: 12px; }
+.mitoshi-move-hint { font-size: 14px; font-weight: 600; color: @text; background-color: @raised; border: 1px solid @divider; border-radius: 14px; padding: 12px 16px; }

@@ -2,7 +2,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {expandHome, shortenHome} from '../domain/settings.js';
-import {askGitHub, backgroundScans, configPath, parseSettings, preselect, wolfPosition} from './settings-file.js';
+import {
+    askGitHub, backgroundScans, configPath, parseSettings, preselect, settingsText, wolfPosition,
+} from './settings-file.js';
 
 export {configPath};
 
@@ -40,8 +42,7 @@ function writeSettings(settings, path) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
     // Replaced in one step, so a failure never leaves half a file.
     Gio.File.new_for_path(path).replace_contents(
-        new TextEncoder().encode(`${JSON.stringify(settings, null, 2)}\n`),
-        null, false, Gio.FileCreateFlags.NONE, null);
+        new TextEncoder().encode(settingsText(settings)), null, false, Gio.FileCreateFlags.NONE, null);
 }
 
 /**
@@ -87,12 +88,12 @@ export function savePreselect(on, path = configPath()) {
     writeSettings({...readSettings(path), preselect: on}, path);
 }
 
-/** The corner of the main display the wolf sits in. */
+/** The corner of the main display the wolf sits in, or the place the user dropped him. */
 export function loadWolfPosition(path = configPath()) {
     return wolfPosition(readSettings(path));
 }
 
-/** Writes the corner and keeps the other settings. An unknown corner is refused. */
+/** Writes the position and keeps the other settings. An unknown one is refused. */
 export function saveWolfPosition(position, path = configPath()) {
     writeSettings({...readSettings(path), wolfPosition: wolfPosition({wolfPosition: position})}, path);
 }

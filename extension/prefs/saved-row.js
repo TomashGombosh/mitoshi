@@ -7,6 +7,8 @@
  * @param {string} property the row's property that shows the setting
  * @param {{load: () => any, save: (value: any) => void}} store
  * @param {(message: string) => void} notify
+ * @returns {((value: any) => void)|null} shows a value that was saved elsewhere; null if
+ *     the file cannot be read
  */
 export function keepSaved(row, property, store, notify) {
     let saved;
@@ -16,7 +18,7 @@ export function keepSaved(row, property, store, notify) {
         // Saving into a file that cannot be read would overwrite it.
         row.sensitive = false;
         row.subtitle = `The settings file cannot be read: ${error.message}`;
-        return;
+        return null;
     }
     row[property] = saved;
 
@@ -32,4 +34,8 @@ export function keepSaved(row, property, store, notify) {
             row[property] = saved;
         }
     });
+    return value => {
+        saved = value;
+        row[property] = value;
+    };
 }

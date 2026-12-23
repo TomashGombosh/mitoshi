@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 
 import {loadWolfPosition, saveBackgroundScans, saveWolfPosition} from '../../extension/engine/adapters/config.js';
-import {preselect, wolfPosition} from '../../extension/engine/adapters/settings-file.js';
+import {preselect, saveSetting, wolfPosition} from '../../extension/engine/adapters/settings-file.js';
 import {SettingWatch} from '../../extension/monitor/settings.js';
 import {sleep, until, watches, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
@@ -27,6 +27,18 @@ test('a setting is handed over at the start and after each save', () => withFold
             await reaches(position);
         }
         assertEqual(loadWolfPosition(file), 'bottom-left');
+    });
+}));
+
+test('a place the Shell itself saved is reported back just as it was', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    saveWolfPosition('top-left', file);
+    await following(file, async ({seen, reaches}) => {
+        await reaches('top-left');
+        await saveSetting('wolfPosition', {x: 0.4231, y: 1}, file);
+        await until('the place', () => seen.at(-1) !== 'top-left', 10);
+        await sleep(300);
+        assertEqual([...new Set(seen.map(position => JSON.stringify(position)))], ['"top-left"', '{"x":0.4231,"y":1}']);
     });
 }));
 

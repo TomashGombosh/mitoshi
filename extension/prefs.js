@@ -9,6 +9,8 @@ import {
 } from './engine/adapters/config.js';
 import {realPath} from './engine/adapters/folders.js';
 import {clearKey, lookupKey, storeKey} from './engine/adapters/keyring.js';
+import {wolfPosition} from './engine/adapters/settings-file.js';
+import {SettingWatch} from './monitor/settings.js';
 import {checkingPage} from './prefs/checking-page.js';
 import {explanationsPage} from './prefs/explanations-page.js';
 import {foldersPage} from './prefs/folders-page.js';
@@ -38,7 +40,17 @@ export default class MitoshiCleanerPreferences extends ExtensionPreferences {
             notify,
         }));
         window.add(wolfPage({
-            store: {load: () => loadWolfPosition(), save: position => saveWolfPosition(position)},
+            store: {
+                load: () => loadWolfPosition(),
+                save: position => saveWolfPosition(position),
+                follow: changed => {
+                    const watch = new SettingWatch({pick: wolfPosition, changed});
+                    window.connect('close-request', () => {
+                        watch.destroy();
+                        return false;
+                    });
+                },
+            },
             notify,
         }));
         window.add(explanationsPage({

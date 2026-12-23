@@ -42,6 +42,8 @@ line for each check:
 
 - The wolf lets clicks through, moves to each corner as it is saved, and keeps it when a dock appears, the
   primary monitor changes or the screen is unlocked. Light and dark styles both apply.
+- Dragged with a mouse or a finger, or moved with the arrow keys, he stays where he is dropped, inside the work area, and
+  the place is saved. Esc, a click elsewhere, a dock, a password prompt or locking ends the move and saves nothing.
 - Permanent and locked items start unticked. With ticking turned off, or settings that cannot be read, every item does,
   and Submit waits for a tick. Leaving the confirmation removes nothing,
   and confirming removes only the ticked items. A removed worktree's branch stays.
@@ -56,6 +58,7 @@ disposable desktop accounts on both versions:
 
 - [ ] Look at the wolf, menu and every panel screen in light and dark styles, and on a second monitor with another scale.
 - [ ] Choose each corner in **Preferences › Wolf**. Move the dock and connect or disconnect a display, and check that he stays clear of the top bar and dock and that clicks reach what is behind him.
+- [ ] Choose **Move Mitoshi**, drag him to the middle and drop him, then log out and in: he is still there. Start again and press Esc, then again and lock the screen: he is back each time. On GNOME 46, also try it in an X11 session.
 - [ ] Choose a temporary project folder in Preferences and scan it. Lock and unlock the real screen during a scan, then check the log for errors.
 - [ ] With the helper installed, cancel its password prompt and check that nothing was removed.
 - [ ] Save an Explain key in Preferences, inspect the preview with dummy data and cancel without sending.

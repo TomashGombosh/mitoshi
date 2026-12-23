@@ -1,3 +1,4 @@
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {
@@ -5,6 +6,7 @@ import {
     saveAskGitHub, saveBackgroundScans, saveConfig, savePreselect, saveWolfPosition,
 } from '../../extension/engine/adapters/config.js';
 import {output} from '../../extension/engine/adapters/run.js';
+import {saveSetting} from '../../extension/engine/adapters/settings-file.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, assertFails, test} from '../harness.js';
 
@@ -92,13 +94,55 @@ test('the wolf sits in the bottom right unless another corner is saved, and savi
     assertEqual(JSON.parse(read(file)), {projectFolders: ['~/code'], backgroundScans: false, wolfPosition: 'top-left'});
 }));
 
-test('an unknown corner is neither read nor saved', () => withFolder(async root => {
+test('the wolf can also be anywhere between the corners', () => withFolder(root => {
     const file = `${root}/config.json`;
-    const problem = /^"wolfPosition" must be one of bottom-right, bottom-left, top-right, top-left$/;
-    for (const contents of ['{"wolfPosition": "middle"}', '{"wolfPosition": 3}', '{"wolfPosition": ["top-left"]}']) {
+    write(file, '{"ignore": ["~/keep"], "wolfPosition": {"x": 0.4, "y": 1}}');
+    assertEqual(loadWolfPosition(file), {x: 0.4, y: 1});
+    saveWolfPosition({x: 0, y: 0.25}, file);
+    assertEqual(JSON.parse(read(file)), {ignore: ['~/keep'], wolfPosition: {x: 0, y: 0.25}});
+}));
+
+test('an unknown corner or place is neither read nor saved', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    const problem = /^"wolfPosition" must be one of bottom-right, bottom-left, top-right, top-left, or a place such as /;
+    for (const position of ['middle', 3, false, ['top-left'], {}, {x: 0.5}, {x: 0.5, y: '1'}, {x: -0.1, y: 0},
+        {x: 0, y: 1.01}, {x: null, y: 0}]) {
+        const contents = JSON.stringify({wolfPosition: position});
         write(file, contents);
         await assertFails(() => loadWolfPosition(file), problem);
-        await assertFails(() => saveWolfPosition('middle', file), problem);
+        await assertFails(() => saveWolfPosition(position, file), problem);
         assertEqual(read(file), contents);
     }
+}));
+
+test('the Shell saves one setting without blocking, and keeps the others', () => withFolder(async root => {
+    // The folder does not exist yet.
+    const file = `${root}/mitoshi-cleaner/config.json`;
+    await saveSetting('wolfPosition', {x: 0.4, y: 1}, file);
+    assertEqual(JSON.parse(read(file)), {wolfPosition: {x: 0.4, y: 1}});
+
+    write(file, '{"projectFolders": ["~/code"], "later": {"a": 1}, "wolfPosition": "top-left"}');
+    await saveSetting('wolfPosition', 'top-right', file);
+    assertEqual(JSON.parse(read(file)), {projectFolders: ['~/code'], later: {a: 1}, wolfPosition: 'top-right'});
+    // As Preferences would write it: one setting a line, for people to read.
+    const saved = read(file);
+    assertEqual(saved.split('\n').slice(0, 2), ['{', '  "projectFolders": [']);
+    saveWolfPosition('top-right', file);
+    assertEqual(read(file), saved);
+}));
+
+test('the Shell leaves a settings file it cannot read as it is, and follows one that is a link', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    for (const contents of ['{not json', '["a list"]', '']) {
+        write(file, contents);
+        await assertFails(() => saveSetting('wolfPosition', 'top-left', file), /./);
+        assertEqual(read(file), contents);
+    }
+
+    write(`${root}/dotfiles/mitoshi.json`, '{"ignore": []}');
+    GLib.unlink(file);
+    Gio.File.new_for_path(file).make_symbolic_link(`${root}/dotfiles/mitoshi.json`, null);
+    await saveSetting('wolfPosition', 'top-left', file);
+    assertEqual([GLib.file_test(file, GLib.FileTest.IS_SYMLINK), JSON.parse(read(`${root}/dotfiles/mitoshi.json`))],
+        [true, {ignore: [], wolfPosition: 'top-left'}]);
 }));
