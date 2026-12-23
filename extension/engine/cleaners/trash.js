@@ -1,5 +1,5 @@
 import {createFinding, Kind} from '../domain/finding.js';
-import {isWithin} from '../domain/paths.js';
+import {leftAlone} from '../domain/paths.js';
 
 /**
  * The home folder's Trash, as one item.
@@ -14,9 +14,7 @@ export function trashCleaner({folders, findingId, readableBytes, trash, loadConf
     const records = `${trash}/info`;
 
     function inspect() {
-        const {ignore} = loadConfig();
-        if (![trash, files, records].every(folders.isFolder) ||
-            ignore.some(kept => isWithin(trash, [kept]) || isWithin(kept, [trash])))
+        if (![trash, files, records].every(folders.isFolder) || leftAlone(trash, loadConfig().ignore))
             return null;
         const names = folders.namesIn(files).sort();
         if (names.length === 0)

@@ -15,18 +15,28 @@ export const NOT_INSTALLED = 'the Mitoshi helper is not installed';
 const PARTLY_INSTALLED = 'the Mitoshi helper is only partly installed: install it again';
 
 /**
- * The versions `snap list --all` marks disabled: snap keeps them to go back
- * to. Names and revisions are only taken as snap prints them.
+ * The earlier versions snap keeps to go back to: those `snap list --all` marks
+ * disabled, of snaps that also have a version in use. `snap disable` marks a
+ * snap's current version the same way, and removing that could remove the snap.
+ * Names and revisions are only taken as snap prints them.
  *
  * @param {string} listing the output of `snap list --all`
  * @returns {Array<{name: string, revision: string}>}
  */
 export function disabledSnaps(listing) {
-    return listing.split('\n').slice(1)
+    const versions = listing.split('\n').slice(1)
         .map(line => line.trim().split(/\s+/))
         // Name, Version, Rev, Tracking, Publisher, Notes.
-        .filter(columns => columns.length >= 6 && columns.at(-1).split(',').includes('disabled'))
-        .map(([name, , revision]) => ({name, revision}))
+        .filter(columns => columns.length >= 6)
+        .map(columns => ({
+            name: columns[0],
+            revision: columns[2],
+            disabled: columns.at(-1).split(',').includes('disabled'),
+        }));
+    const inUse = new Set(versions.filter(({disabled}) => !disabled).map(({name}) => name));
+    return versions
+        .filter(({name, disabled}) => disabled && inUse.has(name))
+        .map(({name, revision}) => ({name, revision}))
         .filter(({name, revision}) => /^[a-z0-9][a-z0-9_-]*$/.test(name) && /^x?[0-9]+$/.test(revision));
 }
 

@@ -4,7 +4,7 @@
 
 | Action | What it runs | What goes |
 |---|---|---|
-| `snaps` | `snap remove NAME --revision=REV` for each version `snap list --all` marks disabled | Earlier snap versions, kept to go back to |
+| `snaps` | `snap remove NAME --revision=REV` for each version `snap list --all` marks disabled, of snaps that also have a version in use | Earlier snap versions, kept to go back to |
 | `logs` | `journalctl --vacuum-time=2weeks` | Archived system logs older than 2 weeks |
 | `packages` | `apt-get clean` | Package files apt downloaded; it downloads them again when needed |
 
@@ -18,12 +18,16 @@ pkexec /usr/libexec/mitoshi-cleaner-helper snaps logs packages
 
 - It accepts only action names, each once. Anything else stops it before it does anything (exit status 2).
 - It finds its own targets and uses none of the caller's environment: it sets its own `PATH` and locale.
+- It leaves a snap turned off with `snap disable` alone, with all its versions. snap marks the current version of such a
+  snap disabled too, and removing it could remove the snap.
 - It refuses to run as anyone but root (exit status 3).
 - It prints one line of JSON for each action, such as `{"action":"logs","done":true}`, and exits with 1 when one was
   not done. A failed action does not stop the next.
 - Its permission, `io.github.tomashgombosh.mitoshi-cleaner.helper`, asks for an administrator's password on every
   run (`auth_admin`, never kept) and allows nothing from a remote or inactive session.
 - The engine runs it only when it is a file only root can change, and its permission and `pkexec` are installed.
+- Its path, `/usr/libexec/mitoshi-cleaner-helper`, is fixed in the engine's code. No setting or environment variable
+  changes it.
 
 ## Install
 

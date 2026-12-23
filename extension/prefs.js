@@ -4,8 +4,8 @@ import GLib from 'gi://GLib';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {
-    loadBackgroundScans, loadConfig, loadExplanations, loadWolfPosition,
-    saveBackgroundScans, saveConfig, saveExplanations, saveWolfPosition,
+    loadAskGitHub, loadBackgroundScans, loadConfig, loadExplanations, loadPreselect, loadWolfPosition,
+    saveAskGitHub, saveBackgroundScans, saveConfig, saveExplanations, savePreselect, saveWolfPosition,
 } from './engine/adapters/config.js';
 import {realPath} from './engine/adapters/folders.js';
 import {clearKey, lookupKey, storeKey} from './engine/adapters/keyring.js';
@@ -30,7 +30,11 @@ export default class MitoshiCleanerPreferences extends ExtensionPreferences {
             notify,
         }));
         window.add(checkingPage({
-            store: {load: () => loadBackgroundScans(), save: on => saveBackgroundScans(on)},
+            stores: {
+                backgroundScans: {load: () => loadBackgroundScans(), save: on => saveBackgroundScans(on)},
+                askGitHub: {load: () => loadAskGitHub(), save: on => saveAskGitHub(on)},
+                preselect: {load: () => loadPreselect(), save: on => savePreselect(on)},
+            },
             notify,
         }));
         window.add(wolfPage({

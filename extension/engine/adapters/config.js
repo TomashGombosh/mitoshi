@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {expandHome, shortenHome} from '../domain/settings.js';
-import {backgroundScans, configPath, parseSettings, wolfPosition} from './settings-file.js';
+import {askGitHub, backgroundScans, configPath, parseSettings, preselect, wolfPosition} from './settings-file.js';
 
 export {configPath};
 
@@ -65,6 +65,26 @@ export function loadBackgroundScans(path = configPath()) {
 /** Writes the setting and keeps the others, like `saveConfig`. */
 export function saveBackgroundScans(on, path = configPath()) {
     writeSettings({...readSettings(path), backgroundScans: on}, path);
+}
+
+/** Whether checks may ask GitHub about pull requests: yes, unless turned off. */
+export function loadAskGitHub(path = configPath()) {
+    return askGitHub(readSettings(path));
+}
+
+/** Writes the setting and keeps the others, like `saveConfig`. */
+export function saveAskGitHub(on, path = configPath()) {
+    writeSettings({...readSettings(path), askGitHub: on}, path);
+}
+
+/** Whether items that can be made again start ticked: yes, unless turned off. */
+export function loadPreselect(path = configPath()) {
+    return preselect(readSettings(path));
+}
+
+/** Writes the setting and keeps the others, like `saveConfig`. */
+export function savePreselect(on, path = configPath()) {
+    writeSettings({...readSettings(path), preselect: on}, path);
 }
 
 /** The corner of the main display the wolf sits in. */

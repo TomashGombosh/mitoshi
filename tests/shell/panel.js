@@ -258,6 +258,21 @@ const usePanel = () => withRepository(async repo => {
         }
     });
 
+    await step('with ticking turned off, or settings that cannot be read, nothing starts ticked', async () => {
+        const settings = {projectFolders: [repo.projects]};
+        const ticked = () => Object.values(ticks()).filter(Boolean).length;
+        assertEqual(control('Submit').reactive, true);
+        for (const off of [{...settings, preselect: false}, {...settings, preselect: 'no'}]) {
+            saveSettings(off);
+            await until('the ticks to go', () => Object.keys(ticks()).length === 4 && ticked() === 0, 5);
+            assertEqual([says('Every item starts unchecked.'), says('Nothing selected'), control('Submit').reactive],
+                [true, true, false]);
+            saveSettings(settings);
+            await until('the ticks to return', () => ticked() === 2, 5);
+        }
+        assertEqual([says('Permanent items start unchecked.'), control('Submit').reactive], [true, true]);
+    });
+
     await step('without the helper, the panel says how to get it and opens its page', async () => {
         assertEqual(says('Set up the optional helper'), true);
         await press(keyboard, 'Get the helper');

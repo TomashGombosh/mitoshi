@@ -20,11 +20,17 @@ core22    20250210  1802   latest/stable  canonical✓  base
 firefox   135.0     5600   latest/stable  mozilla✓    disabled
 firefox   136.0     5751   latest/stable  mozilla✓    -
 snapd     2.67      x1     -              -           disabled,snapd
+snapd     2.68      x2     -              -           snapd
+off       1.0       7      latest/stable  someone     disabled
+off       1.1       8      latest/stable  someone     disabled
 --force   1.0       12     latest/stable  someone     disabled
+--force   1.1       13     latest/stable  someone     -
 bad       1.0       ../1   latest/stable  someone     disabled
+bad       1.0       2      latest/stable  someone     -
 `;
 
-test('old snap versions are those snap marks disabled, as snap names them', () => {
+// `off` was turned off with `snap disable`: its current version is marked the same way.
+test('old snap versions are those snap marks disabled of snaps in use, as snap names them', () => {
     assertEqual(disabledSnaps(LISTING), [
         {name: 'core22', revision: '1748'},
         {name: 'firefox', revision: '5600'},
@@ -227,7 +233,7 @@ test('the system is read from folders, and the helper as it is, never through a 
     write(`${root}/var/cache/apt/archives/tool_1.0_amd64.deb`, 'x');
     write(`${root}/var/cache/apt/archives/lock`, '');
     write(`${root}/var/cache/apt/archives/partial/half.deb`, 'x');
-    const tool = systemTool(root);
+    const tool = systemTool({root, helper: `${root}${HELPER_PATH}`, policy: `${root}${HELPER_POLICY}`});
 
     assertEqual(tool.archivedJournals().map(file => [file.name, file.sizeBytes > 0]), [['abc/system@1.journal~', true]]);
     assertEqual(tool.packageFiles().map(file => file.name), ['tool_1.0_amd64.deb']);
@@ -245,11 +251,29 @@ test('the system is read from folders, and the helper as it is, never through a 
         ['file', 0o755, true, true]);
 }));
 
+test('what is run as root does not move with the folder that is listed', () => withFolder(root => {
+    // Everything a stand-in helper would need, where the variable points.
+    write(`${root}${HELPER_PATH}`, '#!/bin/sh\n');
+    output(['chmod', '755', `${root}${HELPER_PATH}`]);
+    write(`${root}${HELPER_POLICY}`, '<policyconfig/>');
+    write(`${root}/var/cache/apt/archives/tool_1.0_amd64.deb`, 'x');
+    const started = [];
+    const answer = {status: 126, stdout: '', stderr: ''};
+    const tool = systemTool({root, run: argv => {
+        started.push(argv);
+        return answer;
+    }});
+
+    assertEqual(tool.packageFiles().length, 1);
+    assertEqual(tool.installed(), systemTool().installed());
+    assertEqual([tool.runHelper(['logs']), started], [answer, [['pkexec', '/usr/libexec/mitoshi-cleaner-helper', 'logs']]]);
+}));
+
 test('the size of an old snap version is its file\'s', () => withFolder(root => {
     write(`${root}/bin/snap`, `#!/bin/sh\nprintf '%s\\n' '${LISTING.split('\n').slice(0, 3).join("' '")}'\n`);
     output(['chmod', '755', `${root}/bin/snap`]);
     write(`${root}/var/lib/snapd/snaps/core22_1748.snap`, 'x'.repeat(5000));
-    const tool = systemTool(root);
+    const tool = systemTool({root});
     const path = GLib.getenv('PATH');
     GLib.setenv('PATH', `${root}/bin:${path}`, true);
     try {

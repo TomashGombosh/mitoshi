@@ -130,6 +130,27 @@ test('ignored folders are left out, and outside ones are blocked', () => withRep
     assertEqual(byName.outside.blockers, ['outside your project folders']);
 }));
 
+test('a worktree holding a folder to leave alone is not offered', () => withRepository(repo => {
+    const holder = repo.addMergedWorktree('holder');
+    repo.addMergedWorktree('free');
+
+    const {byName} = scanWorktrees(repo, {ignore: [`${holder}/keep`]});
+
+    assertEqual(Object.keys(byName), ['free']);
+}));
+
+test('a worktree Git knows through a link is still recognised as one to leave alone', () => withRepository(repo => {
+    const kept = repo.addMergedWorktree('kept');
+    // Its folder was moved, and a link left where it was.
+    const moved = `${repo.root}/moved`;
+    output(['mv', `${repo.projects}/app-worktrees`, moved]);
+    Gio.File.new_for_path(`${repo.projects}/app-worktrees`).make_symbolic_link(moved, null);
+
+    assertEqual(Object.keys(scanWorktrees(repo).byName), ['kept']);
+    assertEqual(scanWorktrees(repo).byName.kept.details.path, kept);
+    assertEqual(scanWorktrees(repo, {ignore: [`${moved}/kept`]}).byName, {});
+}));
+
 test('scanning does not run a repository file system monitor', () => withRepository(repo => {
     repo.addMergedWorktree('monitored');
     const marker = `${repo.root}/monitor-ran`;
@@ -182,8 +203,9 @@ test('GitHub is asked about every repository at once, and each answer is its own
     }).scan();
 
     assertEqual(asked, [[repo.app, other].sort()]);
-    assertEqual(Object.fromEntries(report.findings.map(finding => [finding.details.branch, finding.blockers])),
-        {done: ['not merged'], fix: []});
+    // Repositories come in the order the disk lists them.
+    assertEqual(report.findings.map(finding => [finding.details.branch, finding.blockers]).sort(),
+        [['done', ['not merged']], ['fix', []]]);
 }));
 
 test('an unmerged worktree left for 30 days is pointed out, and still never offered', () => withRepository(repo => {

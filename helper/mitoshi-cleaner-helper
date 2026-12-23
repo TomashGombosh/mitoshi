@@ -34,7 +34,8 @@ report() {
     fi
 }
 
-# The versions snap keeps so that it can go back to them.
+# The earlier versions snap keeps so that it can go back to them. A snap turned
+# off with `snap disable` is left alone, with all its versions.
 remove_snaps() {
     if ! command -v snap >/dev/null 2>&1; then
         report snaps 'snap is not installed'
@@ -44,8 +45,13 @@ remove_snaps() {
         report snaps 'snap could not list the installed versions'
         return
     fi
-    # Name and revision of each version whose notes say it is disabled.
-    old=$(printf '%s\n' "$versions" | awk 'NR > 1 && $NF ~ /(^|,)disabled(,|$)/ { print $1, $3 }')
+    # Name and revision of each disabled version of a snap that also has a
+    # version in use: `snap disable` marks a snap's current version disabled too.
+    old=$(printf '%s\n' "$versions" | awk '
+        NR == 1 || NF < 6 { next }
+        $NF ~ /(^|,)disabled(,|$)/ { name[++count] = $1; revision[count] = $3; next }
+        { in_use[$1] = 1 }
+        END { for (i = 1; i <= count; i++) if (name[i] in in_use) print name[i], revision[i] }')
     left=0
     while read -r name revision; do
         [ -n "$name" ] || continue

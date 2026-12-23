@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {run} from '../../extension/engine/adapters/run.js';
-import {fakePodman, withFolder, withProcess, write} from '../fixture.js';
+import {fakePodman, withFolder, withProcess, withRepository, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 const [main] = GLib.filename_from_uri(
@@ -75,6 +75,55 @@ test('one kind of item can be scanned alone', () => withFolder(home => {
     const report = JSON.parse(runEngine(home, 'scan', 'cache').stdout);
 
     assertEqual([report.findings.map(finding => finding.label), report.errors], [['npm cache'], []]);
+}));
+
+test('a folder to leave alone is recognised by whatever name the user gave it', () => withFolder(root => {
+    const link = (path, target) => Gio.File.new_for_path(path).make_symbolic_link(target, null);
+    const home = `${root}/disk/home`;
+    write(`${home}/.npm/_cacache/content`, 'x');
+    write(`${home}/.gradle/caches/content`, 'x');
+    link(`${root}/home`, home);
+    link(`${home}/gradle`, `${home}/.gradle`);
+    const offered = (start, ignore) => {
+        write(`${home}/.config/mitoshi-cleaner/config.json`, JSON.stringify({ignore}));
+        return JSON.parse(runEngine(start, 'scan', 'cache').stdout).findings.map(finding => finding.label);
+    };
+
+    assertEqual(offered(`${root}/home`, []), ['Gradle cache', 'npm cache']);
+    // The home folder is a link.
+    assertEqual(offered(`${root}/home`, ['~/.npm']), ['Gradle cache']);
+    // The folder was chosen through a link.
+    assertEqual(offered(home, ['~/gradle']), ['npm cache']);
+    // The folder to leave alone is itself a link, and the cache holds it.
+    write(`${root}/elsewhere/file`, 'x');
+    link(`${home}/.npm/_cacache/keep`, `${root}/elsewhere`);
+    assertEqual(offered(home, ['~/.npm/_cacache/keep']), ['Gradle cache']);
+}));
+
+test('GitHub is asked unless that is turned off, and never when the setting cannot be read', () => withRepository(repo => {
+    const home = `${repo.root}/home`;
+    const marker = `${repo.root}/asked`;
+    const path = repo.addMergedWorktree('done');
+    write(`${home}/bin/gh`, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`);
+    run(['chmod', '755', `${home}/bin/gh`]);
+    const engine = (settings, ...args) => {
+        run(['rm', '-f', marker]);
+        write(`${home}/.config/mitoshi-cleaner/config.json`, JSON.stringify({projectFolders: [repo.projects], ...settings}));
+        const report = JSON.parse(runEngine(home, ...args).stdout);
+        return {...report, asked: GLib.file_test(marker, GLib.FileTest.EXISTS)};
+    };
+    const shown = ({findings, errors, asked}) =>
+        [findings.map(({details, blockers}) => [details.path, details.mergeCheck, blockers]), errors, asked];
+
+    assertEqual(shown(engine({}, 'scan', 'worktree')), [[[path, 'history', []]], [], true]);
+    assertEqual(shown(engine({askGitHub: false}, 'scan', 'worktree')), [[[path, 'history', []]], [], false]);
+    assertEqual(shown(engine({askGitHub: 'no'}, 'scan', 'worktree')),
+        [[], [{cleaner: 'worktrees', message: '"askGitHub" must be true or false'}], false]);
+
+    // Removing checks again, and does not ask either.
+    const {id} = engine({askGitHub: false}, 'scan', 'worktree').findings[0];
+    const cleaned = engine({askGitHub: false}, 'clean', id);
+    assertEqual([cleaned.removed.map(item => item.id), cleaned.asked], [[id], false]);
 }));
 
 const lines = text => text.split('\n').filter(Boolean).map(entry => JSON.parse(entry));

@@ -1,5 +1,5 @@
 import {createFinding, Kind} from '../domain/finding.js';
-import {isWithin} from '../domain/paths.js';
+import {isWithin, leftAlone} from '../domain/paths.js';
 
 const AVD_HOME = '.android/avd';
 
@@ -34,8 +34,7 @@ export function emulatorCleaner({folders, findingId, sizeBytes, dirname,
     }
 
     function inspect({name, settings, folder}) {
-        const {ignore} = loadConfig();
-        if (ignore.some(kept => isWithin(folder, [kept]) || isWithin(kept, [folder])))
+        if (leftAlone(folder, loadConfig().ignore))
             return null;
 
         const size = sizeBytes(folder);

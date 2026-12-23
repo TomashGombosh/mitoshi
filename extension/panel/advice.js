@@ -115,10 +115,12 @@ export function sentence(text) {
 export class Advice {
     constructor() {
         this._choices = new Map();
+        // Whether items that can be made again start ticked. Not until the settings say so.
+        this.preselect = false;
         this.reset();
     }
 
-    /** Forgets the findings, not the ticks. */
+    /** Forgets the findings, not the ticks or the setting. */
     reset() {
         this.groups = new Map();
         this._errors = new Map();
@@ -210,7 +212,7 @@ export class Advice {
     isSelected(finding) {
         if (!selectable(finding))
             return false;
-        return this._choices.get(finding.id) ?? mayBePreselected(finding);
+        return this._choices.get(finding.id) ?? (this.preselect && mayBePreselected(finding));
     }
 
     choose(finding, selected) {

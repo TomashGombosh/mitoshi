@@ -1,8 +1,8 @@
 import GLib from 'gi://GLib';
 
 import {
-    loadBackgroundScans, loadConfig, loadWolfPosition,
-    saveBackgroundScans, saveConfig, saveWolfPosition,
+    loadAskGitHub, loadBackgroundScans, loadConfig, loadPreselect, loadWolfPosition,
+    saveAskGitHub, saveBackgroundScans, saveConfig, savePreselect, saveWolfPosition,
 } from '../../extension/engine/adapters/config.js';
 import {output} from '../../extension/engine/adapters/run.js';
 import {withFolder, write} from '../fixture.js';
@@ -59,6 +59,25 @@ test('background checks are on unless turned off, and turning them off keeps the
 test('a background setting that is not true or false is refused', () => withFolder(async root => {
     write(`${root}/config.json`, '{"backgroundScans": "no"}');
     await assertFails(() => loadBackgroundScans(`${root}/config.json`), /must be true or false/);
+}));
+
+test('asking GitHub and ticking items are on unless turned off, and saving keeps the rest', () => withFolder(async root => {
+    const file = `${root}/config.json`;
+    for (const [name, load, save] of [['askGitHub', loadAskGitHub, saveAskGitHub], ['preselect', loadPreselect, savePreselect]]) {
+        output(['rm', '-f', file]);
+        assertEqual([name, load(file)], [name, true]);
+
+        write(file, '{"projectFolders": ["~/code"], "backgroundScans": false}');
+        assertEqual([name, load(file)], [name, true]);
+        save(false, file);
+        assertEqual([load(file), JSON.parse(read(file))],
+            [false, {projectFolders: ['~/code'], backgroundScans: false, [name]: false}]);
+
+        for (const value of ['"no"', '0', '[]']) {
+            write(file, `{"${name}": ${value}}`);
+            await assertFails(() => load(file), new RegExp(`^"${name}" must be true or false$`));
+        }
+    }
 }));
 
 test('the wolf sits in the bottom right unless another corner is saved, and saving keeps the rest', () => withFolder(root => {

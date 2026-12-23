@@ -136,6 +136,9 @@ means and its risk:
   and old system logs. These never start ticked.
 - **Manual review**: large folders. Mitoshi only opens them for you.
 
+The first two kinds start ticked, except items that ask for your password. To tick everything yourself, turn off **Tick items
+that can be made again** under **Preferences › Checking**.
+
 Locked items say why and cannot be ticked. **Submit** shows exactly what will go, including the ignored files inside a
 worktree, and nothing is removed until you confirm. While it cleans, the wolf patrols; when it is done, he plays for a
 minute and the panel lists what was freed and what was skipped, with the reason.
@@ -173,7 +176,7 @@ sudo apt install ./mitoshi-cleaner-helper_*_all.deb
 
 Then check again. System files never start ticked, because removing them asks for an administrator's password. However
 many you tick, the password is asked for once per cleanup. If snap or apt is busy, the result says what could not be
-removed. See [the helper](helper/README.md) for what it does.
+removed. A snap you turned off with `snap disable` is left alone. See [the helper](helper/README.md) for what it does.
 
 ## Background checks
 
@@ -181,11 +184,20 @@ Mitoshi also checks in the background every 6 hours while the computer is plugge
 panel opens with advice ready, even after the screen was locked. Background checks only look: nothing is removed until
 you confirm. Turn them off under **Preferences › Checking**.
 
+If you use the `gh` command and are signed in, every check also asks GitHub for the pull requests of your repositories
+that have linked worktrees, in the background too. That is how Mitoshi recognises squash merges. To stop it, turn off
+**Ask GitHub about merged pull requests** on the same page.
+
+![The Checking page in Preferences, with background checks, asking GitHub and ticking items turned on](docs/screenshots/checking-preferences.png)
+
 ## Choosing folders
 
 Open **Preferences** from Mitoshi's top-bar menu. Add the folders that hold your projects, or pick a suggested one, and
 list any folders to leave alone. Changes are saved at once to `~/.config/mitoshi-cleaner/config.json`. Suggestions are
 folders that hold Git checkouts; your home folder, Desktop, Documents and Downloads are never suggested whole.
+
+Mitoshi does not offer a project folder, worktree, cache, emulator or Trash that lies in a folder to leave alone, or that
+holds one.
 
 ## Scanning and cleaning
 
@@ -195,8 +207,14 @@ The engine reads the folders to search from `~/.config/mitoshi-cleaner/config.js
 {"projectFolders": ["~/code"], "ignore": ["~/code/keep-this"]}
 ```
 
-In the same file, `"backgroundScans": false` turns off the extension's background checks, and `"wolfPosition"` is the
-wolf's corner: `bottom-right`, `bottom-left`, `top-right` or `top-left`.
+The same file holds the other settings:
+
+| Setting | Values | What it does |
+|---|---|---|
+| `backgroundScans` | `true` (default), `false` | The extension checks in the background |
+| `askGitHub` | `true` (default), `false` | Checks ask GitHub about pull requests, through `gh` |
+| `preselect` | `true` (default), `false` | Items that can be made again start ticked in the panel |
+| `wolfPosition` | `bottom-right` (default), `bottom-left`, `top-right`, `top-left` | The wolf's corner |
 
 ```bash
 gjs -m extension/engine/main.js scan
@@ -215,8 +233,9 @@ means in `effect`.
 
 For each linked Git worktree it reports the size, the ignored files that removal would delete, and why
 it must not be removed, if anything. An unmerged one with no commit and no changed file for 30 days is marked `untouched`, and is
-still never removed. With `gh` installed and signed in, merged pull requests are recognised, including
-squash merges. Without it, only branches that came in through a merge commit count as merged.
+still never removed. With `gh` installed and signed in, each scan asks GitHub for pull requests, so merged ones are
+recognised, including squash merges. Without it, or with `"askGitHub": false`, only branches that came in through a
+merge commit count as merged.
 
 **Review the ignored files first. The CLI does not ask for a second confirmation.** Pass the entire ID including its prefix, such as `worktree:` for a linked checkout.
 

@@ -46,5 +46,6 @@ export const volumeCleaner = options => createVolumeCleaner({
     findingId, ...options,
 });
 export const worktreeCleaner = options => createWorktreeCleaner({
-    changedSince: folders.changedSince, git, findingId, findRepositories, sizeBytes, basename, isDirectory, now, ...options,
+    changedSince: folders.changedSince, realPath: folders.realPath, git, findingId, findRepositories, sizeBytes, basename,
+    isDirectory, now, ...options,
 });

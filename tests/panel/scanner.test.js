@@ -108,6 +108,19 @@ test('the saved scan is shown when the extension starts again', async () => {
     assertEqual([ids(scans), scans.advice.finishedAt, scans.scanning, changes()], [['trash:1'], 5000, false, 1]);
 });
 
+test('only a change of the ticking setting draws the list again, and it outlasts a cleanup', () => {
+    const {scans, changes} = scanner();
+    const drawn = [true, true, false, false, true].map(on => {
+        const before = changes();
+        scans.preselect(on);
+        return changes() - before;
+    });
+    assertEqual(drawn, [1, 0, 1, 0, 1]);
+
+    scans.forget();
+    assertEqual(scans.advice.preselect, true);
+});
+
 test('a scan started before the saved one is read wins', async () => {
     const saved = {finishedAt: 1, failure: null, lines: [{check: 'caches', findings: [finding('cache:old', 1)], errors: []}]};
     const {scans} = scanner({saved});

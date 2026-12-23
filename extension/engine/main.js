@@ -2,7 +2,7 @@
 import GLib from 'gi://GLib';
 import System from 'system';
 
-import {loadConfig} from './adapters/config.js';
+import {loadAskGitHub, loadConfig as readConfig} from './adapters/config.js';
 import {realPath} from './adapters/folders.js';
 import {pullRequests} from './adapters/github.js';
 import {podmanTool} from './adapters/podman.js';
@@ -33,12 +33,23 @@ const usedPaths = () => [...processPaths(engine), ...openPaths(engine)];
 const home = realPath(GLib.get_home_dir());
 const trash = `${realPath(GLib.get_user_data_dir())}/Trash`;
 const podman = podmanTool();
-// Tests point the engine at a folder that stands for the whole system.
-const system = systemTool(GLib.getenv('MITOSHI_SYSTEM_ROOT') ?? '/');
+// Tests list system files from a folder of their own. The variable moves what is
+// listed and nothing else: the helper's path is fixed.
+const system = systemTool({root: GLib.getenv('MITOSHI_SYSTEM_ROOT') ?? '/'});
+
+// The cleaners name what they find without links. A folder to leave alone counts by
+// the name the user gave it and by where that leads, as either can lie in a finding.
+const loadConfig = () => {
+    const {projectFolders, ignore} = readConfig();
+    return {projectFolders, ignore: [...new Set([...ignore, ...ignore.map(realPath)])]};
+};
+// Null is what the adapter answers when GitHub cannot be asked.
+const askedPullRequests = repositories =>
+    loadAskGitHub() ? pullRequests(repositories) : repositories.map(() => null);
 
 // Worktrees first: removing one takes its build folders with it.
 const cleaners = [
-    worktreeCleaner({loadConfig, pullRequests, processPaths: runningPaths, now}),
+    worktreeCleaner({loadConfig, pullRequests: askedPullRequests, processPaths: runningPaths, now}),
     leftoverCleaner({loadConfig, processPaths: runningPaths, now}),
     cacheCleaner({home, loadConfig, usedPaths, processCommands: runningCommands}),
     imageCleaner({podman}),

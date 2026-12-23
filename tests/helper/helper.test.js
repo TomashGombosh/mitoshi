@@ -2,7 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {output, run} from '../../extension/engine/adapters/run.js';
-import {HELPER_PATH, HELPER_POLICY, helperResults} from '../../extension/engine/domain/system.js';
+import {disabledSnaps, HELPER_PATH, HELPER_POLICY, helperResults} from '../../extension/engine/domain/system.js';
 import {withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
@@ -27,7 +27,12 @@ const LISTING = `Name      Version   Rev    Tracking       Publisher   Notes
 core22    20250110  1748   latest/stable  canonical✓  base,disabled
 core22    20250210  1802   latest/stable  canonical✓  base
 firefox   135.0     5600   latest/stable  mozilla✓    disabled
+firefox   136.0     5751   latest/stable  mozilla✓    -
 snapd     2.67      x1     -              -           disabled,snapd
+snapd     2.68      x2     -              -           snapd
+off-one   1.0       7      latest/stable  someone     disabled
+off-two   1.0       8      latest/stable  someone     disabled
+off-two   1.1       9      latest/stable  someone     disabled
 `;
 
 /**
@@ -97,12 +102,32 @@ test('only names and revisions as snap prints them are passed to snap', () => wi
 Tool  1.0  13  latest/stable  someone  disabled
 ok  1.0  ../7  latest/stable  someone  disabled
 good  1.0  14  latest/stable  someone  disabled
+${['--purge', 'Tool', 'ok', 'good'].map(name => `${name}  1.1  20  latest/stable  someone  -`).join('\n')}
 `);
 
     const {lines, calls} = actions(root, ['snap'], 'snaps');
 
     assertEqual(calls, ['snap list --all', 'snap remove good --revision=14']);
     assertEqual(lines, [{action: 'snaps', done: false, reason: 'snap could not remove every old version'}]);
+}));
+
+test('the engine lists exactly the snap versions the helper removes', () => withFolder(root => {
+    write(`${root}/bin/listing`, LISTING);
+    const removed = actions(root, ['snap'], 'snaps').calls.slice(1);
+
+    assertEqual(disabledSnaps(LISTING).map(({name, revision}) => `snap remove ${name} --revision=${revision}`), removed);
+    // Turned off with `snap disable`: removing its only version would remove the snap.
+    assertEqual(removed.filter(call => call.includes('off-')), []);
+}));
+
+test('a snap that is only turned off is nothing to remove', () => withFolder(root => {
+    write(`${root}/bin/listing`, `Name  Version  Rev  Tracking  Publisher  Notes
+off  1.0  7  latest/stable  someone  disabled
+`);
+
+    const {status, lines, calls} = actions(root, ['snap'], 'snaps');
+
+    assertEqual([status, lines, calls], [0, [{action: 'snaps', done: true}], ['snap list --all']]);
 }));
 
 test('a program that is not installed is said so', () => withFolder(root => {
