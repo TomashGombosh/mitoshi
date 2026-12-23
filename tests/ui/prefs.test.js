@@ -6,7 +6,7 @@ import Gtk from 'gi://Gtk';
 import {loadConfig, saveConfig} from '../../extension/engine/adapters/config.js';
 import {foldersPage} from '../../extension/prefs/folders-page.js';
 import {chooseFolder, suggestions} from '../../extension/prefs/system.js';
-import {sleep, until, withFolder, write} from '../fixture.js';
+import {until, withFolder, write} from '../fixture.js';
 import {assertEqual, test} from '../harness.js';
 
 Adw.init();
@@ -139,9 +139,11 @@ test('a folder chosen through a link is the folder itself', () => withFolder(asy
     GLib.mkdir_with_parents(`${root}/code`, 0o755);
     Gio.File.new_for_path(`${root}/link`).make_symbolic_link(`${root}/code`, null);
 
+    const link = Gio.File.new_for_path(`${root}/link`);
     assertEqual(await answering(async dialog => {
-        dialog.set_file(Gio.File.new_for_path(`${root}/link`));
-        await sleep(500);
+        dialog.set_file(link);
+        // The dialog reads the folder first, in its own time. Accepted sooner, it gives that folder.
+        await until('the dialog to select the link', () => dialog.get_file()?.equal(link));
         dialog.response(Gtk.ResponseType.ACCEPT);
     }), `${root}/code`);
 }));
