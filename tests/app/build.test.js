@@ -25,8 +25,8 @@ after(remove);
 const places = placesOn(process.platform, env, home);
 
 // The app's own Node.js, as the app starts the engine with it.
-const asNode = (args, options = {}) => spawnSync(program, args,
-    {env: {...env, ELECTRON_RUN_AS_NODE: '1', ELECTRON_NO_ASAR: '1'}, encoding: 'utf8', timeout: 60_000, ...options});
+const asNode = (args, more = {}) => spawnSync(program, args,
+    {env: {...env, ...more, ELECTRON_RUN_AS_NODE: '1', ELECTRON_NO_ASAR: '1'}, encoding: 'utf8', timeout: 60_000});
 
 async function until(check, what, seconds = 30) {
     for (let waited = 0; waited < seconds * 10; waited++) {
@@ -73,6 +73,7 @@ test('the place for API keys loads from the build', () => {
     const keys = pathToFileURL(join(resources, 'desktop/app/shell/keys.js')).href;
     // On a computer of its own a key is saved, read and removed again. Not on anyone's own.
     const roundTrip = process.env.MITOSHI_TEST_KEYS === '1';
+    // macOS finds the Keychain through the home folder, and the temporary one has none.
     const {status, stdout, stderr} = asNode(['-e', `
         import(${JSON.stringify(keys)}).then(async ({keys}) => {
             const result = {place: keys.place};
@@ -87,7 +88,7 @@ test('the place for API keys loads from the build', () => {
         }).catch(error => {
             console.error(error);
             process.exitCode = 1;
-        });`]);
+        });`], roundTrip ? {HOME: process.env.HOME} : {});
     assert.equal(status, 0, stderr);
     assert.deepEqual(JSON.parse(stdout), {
         place: process.platform === 'win32' ? 'Credential Manager' : 'the Keychain',
