@@ -2,7 +2,7 @@
 // a time, able to stop a scan with all it started, and unable to stop a cleanup.
 import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {constants, tmpdir} from 'node:os';
+import {constants, getPriority, tmpdir} from 'node:os';
 import {join} from 'node:path';
 import process from 'node:process';
 import {after, test} from 'node:test';
@@ -149,7 +149,8 @@ test('a background scan runs at low priority, and any other as usual', async () 
     const usual = run(['priority']);
     const low = run(['priority'], {lowPriority: true});
     await Promise.all([usual.done, low.done]);
-    assert.deepEqual(usual.lines, [{priority: constants.priority.PRIORITY_NORMAL}]);
+    // As usual is as whoever started it: a CI runner on Windows starts everything below normal.
+    assert.deepEqual(usual.lines, [{priority: getPriority()}]);
     assert.deepEqual(low.lines, [{priority: constants.priority.PRIORITY_LOW}]);
 });
 

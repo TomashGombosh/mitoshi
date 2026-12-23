@@ -187,6 +187,18 @@ async function run(parts) {
     const wolfShows = () => inPage(wolf.window,
         '[...document.querySelectorAll("#wolf img")].map(image => image.src.split("/").at(-1)).join(" ")');
     const wolfMoves = () => inPage(wolf.window, 'document.getElementById("wolf").style.transform.startsWith("scaleY")');
+    // With what his page knows, should he not: that tells a hidden page from a system that wants less motion.
+    const breathes = what => until(wolfMoves, what).catch(async error => {
+        throw new Error(`${error.message}: ${await inPage(wolf.window, `JSON.stringify({hidden: document.hidden,
+            reduced: matchMedia('(prefers-reduced-motion: reduce)').matches})`)}`);
+    });
+    // The test says how much motion the system wants, and does not take the computer's word
+    // for it: Windows Server asks for less from the start.
+    const {debugger: tools} = wolf.window.webContents;
+    tools.attach();
+    const prefer = value => tools.sendCommand('Emulation.setEmulatedMedia',
+        {features: [{name: 'prefers-reduced-motion', value}]});
+    await prefer('no-preference');
 
     await check('the wolf stands in his corner, drawn in layers and moving', async () => {
         await until(() => wolf.window.isVisible(), 'the wolf');
@@ -196,7 +208,7 @@ async function run(parts) {
             .map(part => `mitoshi-watch-${part}.png`).join(' '));
         await until(() => inPage(wolf.window, '[...document.images].every(image => image.complete && image.naturalWidth === 512)'),
             'his pictures to load');
-        await until(wolfMoves, 'the wolf to breathe');
+        await breathes('the wolf to breathe');
         await picture(wolf.window, 'wolf');
     });
 
@@ -453,19 +465,14 @@ async function run(parts) {
         await until(async () => !await wolfMoves(), 'the hidden wolf to stand still');
         show.click();
         await until(() => wolf.window.isVisible(), 'the wolf');
-        await until(wolfMoves, 'the wolf to breathe again');
+        await breathes('the wolf to breathe again');
     });
 
     await check('he stands still when the system asks for less motion', async () => {
-        const {debugger: tools} = wolf.window.webContents;
-        tools.attach();
-        const prefer = value => tools.sendCommand('Emulation.setEmulatedMedia',
-            {features: [{name: 'prefers-reduced-motion', value}]});
         await prefer('reduce');
         await until(async () => !await wolfMoves(), 'the wolf to stand still');
-        await prefer('');
-        await until(wolfMoves, 'the wolf to breathe again');
-        tools.detach();
+        await prefer('no-preference');
+        await breathes('the wolf to breathe again');
     });
 
     await check('the pages can load nothing but their own files', async () => {
