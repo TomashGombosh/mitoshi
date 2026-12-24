@@ -1,0 +1,45 @@
+body { overflow-x: hidden; user-select: none; }
+main { display: grid; gap: var(--normal); padding: var(--panel-padding); }
+
+.hero { display: flex; align-items: center; gap: var(--roomy); }
+.portrait { position: relative; flex-shrink: 0; width: var(--wolf-size); height: var(--wolf-size); }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.meter { display: grid; gap: 6px; }
+progress { appearance: none; display: block; width: 100%; height: 7px; border: 0; }
+progress::-webkit-progress-bar { background: var(--line); border-radius: 4px; }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; }
+progress.warning::-webkit-progress-value { background: var(--rebuild); }
+progress.critical::-webkit-progress-value { background: var(--permanent); }
+
+.list { max-height: 340px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--card-radius); }
+.list h3 { padding: 12px 12px 0; }
+.list > p { padding: 12px; }
+.list li { display: grid; gap: 6px; padding: 12px; }
+.list li + li, .list section + section { border-top: 1px solid var(--line); }
+.list label { display: flex; align-items: center; gap: 9px; }
+.locked { font-size: var(--label-size); font-weight: 600; color: var(--sub); }
+.problem { font-size: var(--label-size); color: var(--rebuild); }
+.files { font: 12px/1.45 var(--code); color: var(--sub); white-space: pre-wrap; user-select: text; }
+
+.tag { font-size: 12px; font-weight: 700; }
+.safe { color: var(--safe); }
+.rebuild { color: var(--rebuild); }
+.permanent, .warning { color: var(--permanent); }
+.manual { color: var(--sub); }
+.warning { font-weight: bold; }
+
+.note { display: grid; gap: 6px; padding: 10px 12px; background: var(--btn); border-radius: 10px; }
+.note .copy { white-space: pre-wrap; user-select: text; }
+.note .files { color: var(--inkText); }
+.note .row { justify-content: flex-end; }
+.note .row > :first-child { flex: none; }
+.note button:not(.primary) { background: var(--card); }
+
+footer > :first-child:not(:only-child):not(button) { flex: 1; }
+footer { justify-content: space-between; }
+footer strong { flex: 1; font-size: var(--copy-size); }
+footer > :only-child { margin-left: auto; }
+
+nav { padding: 0 var(--panel-padding) var(--compact); text-align: right; }
+nav button { min-height: 28px; background: none; color: var(--sub); }

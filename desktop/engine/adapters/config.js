@@ -7,7 +7,9 @@ import {slashed} from './folders.js';
 
 // The settings file is the same one the extension reads and writes, so what it
 // may hold and what is refused is the same too.
-function readSettings(path) {
+
+/** Everything in the file, including what this version does not know about. */
+export function readSettings(path) {
     let contents;
     try {
         contents = readFileSync(path);
@@ -42,10 +44,13 @@ export function loadConfig(path) {
     };
 }
 
-/** Whether checks may ask GitHub about pull requests. On unless the user turned it off. */
-export function loadAskGitHub(path) {
-    const value = readSettings(path).askGitHub ?? true;
+/** A setting that is on unless the user turned it off. */
+export function loadSwitch(name, path) {
+    const value = readSettings(path)[name] ?? true;
     if (typeof value !== 'boolean')
-        throw new Error('"askGitHub" must be true or false');
+        throw new Error(`"${name}" must be true or false`);
     return value;
 }
+
+/** Whether checks may ask GitHub about pull requests. */
+export const loadAskGitHub = path => loadSwitch('askGitHub', path);

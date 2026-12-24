@@ -1,0 +1,8 @@
+main { display: grid; gap: var(--wide); padding: var(--wide); }
+.group { display: grid; gap: var(--compact); }
+.group > .row > :first-child { flex: none; }
+.card .row + .row { border-top: 1px solid var(--line); padding-top: var(--px10); }
+select, input:not([type=checkbox]) { min-height: 34px; min-width: 220px; padding: 0 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+label.row > input:not([type=checkbox]) { flex: 1; }
+form .row > button:first-child { flex: none; }
+.notice { position: fixed; inset: auto var(--wide) var(--wide); padding: 12px 16px; background: var(--inkText); color: var(--bg); border-radius: var(--card-radius); }

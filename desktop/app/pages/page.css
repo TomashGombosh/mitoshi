@@ -1,0 +1,30 @@
+/* The panel and the preferences. Colours and sizes come from assets/design-tokens.css. */
+* { box-sizing: border-box; }
+html { background: var(--bg); color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { margin: 0; color: var(--inkText); font: var(--copy-size)/1.45 system-ui, var(--family); overflow-wrap: anywhere; cursor: default; }
+h2, h3, p, ul { margin: 0; padding: 0; }
+h2 { font-size: var(--title-size); outline: none; }
+h3 { font-size: var(--label-size); color: var(--sub); }
+ul { list-style: none; }
+
+.row, footer { display: flex; align-items: center; gap: var(--compact); }
+.row > :first-child { flex: 1; min-width: 0; }
+.name { font-weight: 600; }
+.muted, .value { font-size: var(--label-size); color: var(--sub); }
+.value { font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.card { display: grid; gap: var(--px10); padding: var(--row-padding); background: var(--card); border: 1px solid var(--line); border-radius: var(--card-radius); }
+
+button, select, input { font: inherit; color: inherit; }
+button { flex-shrink: 0; min-height: var(--button-height); padding: 0 13px; border: 0; border-radius: var(--button-radius); background: var(--btn); font-size: var(--label-size); font-weight: 600; }
+button:hover { background: var(--line); }
+button.primary { padding: 0 18px; color: var(--button-fg); background: var(--button-bg); }
+button.primary:hover { background: var(--button-hover); }
+button.primary:active { background: var(--button-pressed); }
+button.danger { padding: 0 18px; color: var(--button-fg); background: var(--button-danger); }
+button.danger:hover { background: var(--danger-hover); }
+button.danger:active { background: var(--danger-pressed); }
+button:disabled, button:disabled:hover { color: var(--sub); background: var(--btn); opacity: .6; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+input[type=checkbox] { flex-shrink: 0; width: 17px; height: 17px; margin: 0; accent-color: var(--button-bg); }
+.dark input[type=checkbox] { accent-color: var(--accent); }

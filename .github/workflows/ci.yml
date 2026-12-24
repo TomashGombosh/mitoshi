@@ -92,6 +92,63 @@ jobs:
           node-version: 24
       - run: npm run test:portable
 
+  app:
+    name: Desktop app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/app/package-lock.json
+      - run: npm ci
+      - name: Start the app with a stand-in engine and use its windows
+        run: npm test
+        env:
+          MITOSHI_TEST_PICTURES: ${{ runner.temp }}/pictures
+      - name: Build the app, unsigned
+        run: npm run build
+      - name: Start the built app, and keep a key in the system's own store
+        run: npm run test:build
+        env:
+          MITOSHI_TEST_KEYS: '1'
+      # A ZIP made here keeps the links and permissions inside a macOS app.
+      - name: Pack the build
+        shell: bash
+        working-directory: dist
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            ditto -c -k --keepParent Mitoshi-*/Mitoshi.app "$RUNNER_TEMP/Mitoshi-macos-unsigned.zip"
+          else
+            7z a -tzip "$RUNNER_TEMP/Mitoshi-windows-unsigned.zip" ./Mitoshi-*
+          fi
+      - name: Keep the unsigned build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitoshi-${{ runner.os }}-unsigned
+          path: ${{ runner.temp }}/Mitoshi-*-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep the pictures of its windows
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mitoshi-${{ runner.os }}-pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: warn
+          retention-days: 14
+
   shell:
     name: Pack and test GNOME Shell ${{ matrix.shell }}
     runs-on: ubuntu-${{ matrix.ubuntu }}
